@@ -1,0 +1,288 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "windows", "debian-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// 用户表
+model User {
+  id             Int                 @id @default(autoincrement())
+  username       String              @unique
+  password       String
+  nickname       String?
+  email          String?
+  phone          String?
+  avatar         String?
+  status         Int                 @default(0) // 0:正常, 1:停用
+  deptId         Int?                @map("dept_id")
+  dept           Department?         @relation(fields: [deptId], references: [id])
+  roleId         Int                 @map("role_id")
+  role           Role                @relation(fields: [roleId], references: [id])
+  userPosts      UserPost[]
+  onlineSessions OnlineUserSession[]
+  loginLogs      LoginLog[]
+  lastLoginTime  DateTime?           @map("last_login_time")
+  createTime     DateTime            @default(now()) @map("create_time")
+  updateTime     DateTime            @updatedAt @map("update_time")
+
+  @@map("user")
+}
+
+// 部门表
+model Department {
+  id         Int      @id @default(autoincrement())
+  parentId   Int?     @map("parent_id")
+  name       String
+  sort       Int      @default(0)
+  leader     String?
+  phone      String?
+  email      String?
+  status     Int      @default(0)
+  users      User[]
+  createTime DateTime @default(now()) @map("create_time")
+  updateTime DateTime @updatedAt @map("update_time")
+
+  @@map("department")
+}
+
+// 岗位表
+model Post {
+  id         Int        @id @default(autoincrement())
+  code       String     @unique
+  name       String
+  sort       Int        @default(0)
+  status     Int        @default(0)
+  userPosts  UserPost[]
+  createTime DateTime   @default(now()) @map("create_time")
+  updateTime DateTime   @updatedAt @map("update_time")
+
+  @@map("post")
+}
+
+// 角色表
+model Role {
+  id              Int              @id @default(autoincrement())
+  name            String           @unique
+  code            String           @unique
+  dataScope       Int              @default(1) @map("data_scope") // 1:全部数据, 2:本部门及以下, 3:本部门, 4:仅本人, 5:自定义
+  sort            Int              @default(0)
+  status          Int              @default(0)
+  users           User[]
+  rolePermissions RolePermission[]
+  roleMenus       RoleMenu[]
+  createTime      DateTime         @default(now()) @map("create_time")
+  updateTime      DateTime         @updatedAt @map("update_time")
+
+  @@map("role")
+}
+
+// 权限/按钮表
+model Permission {
+  id              Int              @id @default(autoincrement())
+  name            String
+  code            String           @unique // 权限标识，如 system:user:add
+  path            String?
+  method          String?
+  rolePermissions RolePermission[]
+  createTime      DateTime         @default(now()) @map("create_time")
+  updateTime      DateTime         @updatedAt @map("update_time")
+
+  @@map("permission")
+}
+
+// 菜单表
+model Menu {
+  id         Int        @id @default(autoincrement())
+  parentId   Int?       @map("parent_id")
+  name       String
+  path       String?
+  component  String?
+  perms      String? // 权限标识
+  icon       String?
+  sort       Int        @default(0)
+  type       Int        @default(0) // 0:目录, 1:菜单, 2:按钮
+  isHidden   Boolean    @default(false) @map("is_hidden")
+  roleMenus  RoleMenu[]
+  createTime DateTime   @default(now()) @map("create_time")
+  updateTime DateTime   @updatedAt @map("update_time")
+
+  @@map("menu")
+}
+
+// 字典类型表
+model DictType {
+  id         Int        @id @default(autoincrement())
+  name       String
+  type       String     @unique
+  status     Int        @default(0)
+  remark     String?
+  data       DictData[]
+  createTime DateTime   @default(now()) @map("create_time")
+  updateTime DateTime   @updatedAt @map("update_time")
+
+  @@map("dict_type")
+}
+
+// 字典数据表
+model DictData {
+  id         Int      @id @default(autoincrement())
+  dictTypeId Int      @map("dict_type_id")
+  dictType   DictType @relation(fields: [dictTypeId], references: [id])
+  label      String
+  value      String
+  sort       Int      @default(0)
+  listClass  String?  @map("list_class") // 表格回显样式 (primary, success, info, warning, danger)
+  isDefault  Boolean  @default(false) @map("is_default")
+  status     Int      @default(0)
+  createTime DateTime @default(now()) @map("create_time")
+  updateTime DateTime @updatedAt @map("update_time")
+
+  @@map("dict_data")
+}
+
+// 参数配置表
+model Config {
+  id         Int      @id @default(autoincrement())
+  name       String
+  key        String   @unique
+  value      String
+  type       Int      @default(0) // 0:系统参数, 1:自定义参数
+  remark     String?
+  createTime DateTime @default(now()) @map("create_time")
+  updateTime DateTime @updatedAt @map("update_time")
+
+  @@map("config")
+}
+
+// 通知公告表
+model Notice {
+  id         Int      @id @default(autoincrement())
+  title      String
+  content    String
+  type       Int      @default(0) // 0:通知, 1:公告
+  status     Int      @default(0)
+  createTime DateTime @default(now()) @map("create_time")
+  updateTime DateTime @updatedAt @map("update_time")
+
+  @@map("notice")
+}
+
+// 操作日志表
+model SysLog {
+  id         Int      @id @default(autoincrement())
+  username   String?
+  module     String?
+  method     String
+  path       String
+  query      String?
+  body       String?
+  response   String?
+  ip         String?
+  location   String?
+  status     Int
+  cost       Int
+  createTime DateTime @default(now()) @map("create_time")
+
+  @@map("sys_log")
+}
+
+// 登录日志表
+model LoginLog {
+  id        Int      @id @default(autoincrement())
+  userId    Int?     @map("user_id")
+  user      User?    @relation(fields: [userId], references: [id])
+  username  String
+  ip        String?
+  location  String?
+  browser   String?
+  os        String?
+  status    Int // 0:成功, 1:失败
+  msg       String?
+  loginTime DateTime @default(now()) @map("login_time")
+
+  @@map("login_log")
+}
+
+// 任务调度表
+model SysJob {
+  id             Int         @id @default(autoincrement())
+  name           String
+  group          String      @default("DEFAULT")
+  invokeTarget   String      @map("invoke_target") // 调用目标 (如某个 task 名称)
+  cronExpression String      @map("cron_expression")
+  status         Int         @default(0) // 0:运行, 1:暂停
+  remark         String?
+  lastRunTime    DateTime?   @map("last_run_time")
+  createTime     DateTime    @default(now()) @map("create_time")
+  updateTime     DateTime    @updatedAt @map("update_time")
+  logs           SysJobLog[]
+
+  @@map("sys_job")
+}
+
+// 任务执行日志
+model SysJobLog {
+  id         Int      @id @default(autoincrement())
+  jobId      Int?     @map("job_id")
+  job        SysJob?  @relation(fields: [jobId], references: [id])
+  jobName    String   @map("job_name")
+  status     Int // 0:成功, 1:失败
+  message    String?
+  cost       Int?
+  executedAt DateTime @default(now()) @map("executed_at")
+
+  @@map("sys_job_log")
+}
+
+// 在线用户会话
+model OnlineUserSession {
+  id           Int      @id @default(autoincrement())
+  userId       Int      @map("user_id")
+  user         User     @relation(fields: [userId], references: [id])
+  username     String
+  token        String   @unique
+  ip           String?
+  userAgent    String?  @map("user_agent")
+  loginAt      DateTime @default(now()) @map("login_at")
+  lastActiveAt DateTime @default(now()) @map("last_active_at")
+  status       Int      @default(0) // 0:在线, 1:下线
+
+  @@map("online_user_session")
+}
+
+model UserPost {
+  userId Int  @map("user_id")
+  postId Int  @map("post_id")
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post   Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@id([userId, postId])
+  @@map("user_post")
+}
+
+model RolePermission {
+  roleId       Int        @map("role_id")
+  permissionId Int        @map("permission_id")
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permission")
+}
+
+model RoleMenu {
+  roleId Int  @map("role_id")
+  menuId Int  @map("menu_id")
+  role   Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  menu   Menu @relation(fields: [menuId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, menuId])
+  @@map("role_menu")
+}

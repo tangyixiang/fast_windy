@@ -1,9 +1,22 @@
 import client from './client';
+import type { UserInfo } from '../types';
+
+export interface RawMenuNode {
+  id: number;
+  parentId?: number | null;
+  name: string;
+  icon?: string | null;
+  path?: string | null;
+  component?: string | null;
+  type?: number;
+  sort?: number;
+  children?: RawMenuNode[];
+}
 
 export const authApi = {
   login: (payload: { username: string; password: string }) =>
     client.post<{ token: string }>('/auth/login', payload),
-  profile: () => client.get('/auth/profile'),
+  profile: () => client.get<UserInfo>('/auth/profile'),
   logout: () => client.post('/auth/logout'),
 };
 
@@ -35,7 +48,8 @@ export const systemApi = {
     status: (id: number, status: number) => client.patch(`/system/posts/${id}/status`, { status }),
   },
   menus: {
-    tree: () => client.get('/system/menus/tree'),
+    current: () => client.get<RawMenuNode[]>('/menus'),
+    tree: () => client.get<RawMenuNode[]>('/system/menus/tree'),
     create: (data: Record<string, unknown>) => client.post('/system/menus', data),
     update: (id: number, data: Record<string, unknown>) => client.put(`/system/menus/${id}`, data),
     remove: (id: number) => client.delete(`/system/menus/${id}`),

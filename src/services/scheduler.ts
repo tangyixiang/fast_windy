@@ -1,7 +1,13 @@
 import { FastifyInstance } from 'fastify';
 import cron, { ScheduledTask } from 'node-cron';
-import { SysJob } from '@prisma/client';
 import { runTaskTarget } from '../tasks/registry';
+
+type SysJobModel = {
+  id: number;
+  status: number;
+  invokeTarget: string;
+  cronExpression: string;
+};
 
 export class SchedulerService {
   private readonly taskMap = new Map<number, ScheduledTask>();
@@ -10,13 +16,13 @@ export class SchedulerService {
 
   async initialize() {
     const db = this.fastify.prisma as any;
-    const jobs = (await db.sysJob.findMany()) as SysJob[];
+    const jobs = (await db.sysJob.findMany()) as SysJobModel[];
     for (const job of jobs) {
       await this.syncJob(job);
     }
   }
 
-  async syncJob(job: SysJob) {
+  async syncJob(job: SysJobModel) {
     this.stopJob(job.id);
 
     if (job.status === 1) {
@@ -49,7 +55,7 @@ export class SchedulerService {
 
   async executeJob(jobId: number) {
     const db = this.fastify.prisma as any;
-    const job = (await db.sysJob.findUnique({ where: { id: jobId } })) as SysJob | null;
+    const job = (await db.sysJob.findUnique({ where: { id: jobId } })) as SysJobModel | null;
     if (!job) {
       throw new Error('Job not found');
     }

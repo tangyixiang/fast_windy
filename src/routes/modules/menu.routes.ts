@@ -6,8 +6,9 @@ import { buildTree } from '../utils/common';
 export const menuRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get('/api/menus', async (request) => {
     const user = request.user as any;
+    const roleId = user.roleId;
     const menus = await fastify.prisma.menu.findMany({
-      where: { roles: { some: { id: user.roleId } } },
+      where: { roleMenus: { some: { roleId: roleId } } },
       orderBy: { sort: 'asc' },
     });
     return success(menus);

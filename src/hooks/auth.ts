@@ -28,9 +28,10 @@ export const setupAuthHooks = (fastify: FastifyInstance) => {
     const user = request.user as any;
     
     // 从数据库获取角色的权限
+    const roleId = user.roleId;
     const roleWithPermissions = await fastify.prisma.role.findUnique({
-      where: { id: user.roleId },
-      include: { permissions: true }
+      where: { id: roleId },
+      include: { rolePermissions: { include: { permission: true } } }
     });
 
     if (!roleWithPermissions) {
@@ -39,7 +40,8 @@ export const setupAuthHooks = (fastify: FastifyInstance) => {
 
     // 检查是否有匹配的权限路径或权限码
     // 这里简单实现为路径前缀匹配
-    const hasPermission = roleWithPermissions.permissions.some(p => {
+    const hasPermission = roleWithPermissions.rolePermissions.some((rp: any) => {
+      const p = rp.permission;
       if (p.path && request.url.startsWith(p.path) && p.method === request.method) {
         return true;
       }

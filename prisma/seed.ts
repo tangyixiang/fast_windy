@@ -88,13 +88,15 @@ async function main() {
       roleId: adminRole.id,
       deptId: itDept.id,
       status: 0,
-      posts: {
-        connect: [{ id: postDev.id }, { id: postOps.id }],
-      },
     },
   });
+  await prisma.userPost.deleteMany({ where: { userId: adminUser.id } });
+  await prisma.userPost.createMany({
+    data: [{ userId: adminUser.id, postId: postDev.id }, { userId: adminUser.id, postId: postOps.id }],
+    skipDuplicates: true,
+  });
 
-  await prisma.user.upsert({
+  const opsUser = await prisma.user.upsert({
     where: { username: 'ops' },
     update: {
       nickname: '运维专员',
@@ -109,10 +111,12 @@ async function main() {
       roleId: opsRole.id,
       deptId: itDept.id,
       status: 0,
-      posts: {
-        connect: [{ id: postOps.id }],
-      },
     },
+  });
+  await prisma.userPost.deleteMany({ where: { userId: opsUser.id } });
+  await prisma.userPost.createMany({
+    data: [{ userId: opsUser.id, postId: postOps.id }],
+    skipDuplicates: true,
   });
 
   const permissions = [
@@ -159,19 +163,59 @@ async function main() {
     },
   });
 
+  const menuMonitor = await prisma.menu.upsert({
+    where: { id: 20 },
+    update: {
+      name: '系统监控',
+      path: '/monitor',
+      sort: 2,
+      icon: 'MonitorOutlined',
+      type: 0,
+    },
+    create: {
+      id: 20,
+      name: '系统监控',
+      path: '/monitor',
+      component: 'LAYOUT',
+      icon: 'MonitorOutlined',
+      sort: 2,
+      type: 0,
+    },
+  });
+
+  const menuTool = await prisma.menu.upsert({
+    where: { id: 30 },
+    update: {
+      name: '系统工具',
+      path: '/tool',
+      sort: 3,
+      icon: 'ToolOutlined',
+      type: 0,
+    },
+    create: {
+      id: 30,
+      name: '系统工具',
+      path: '/tool',
+      component: 'LAYOUT',
+      icon: 'ToolOutlined',
+      sort: 3,
+      type: 0,
+    },
+  });
+
   const menuItems = [
     { id: 2, parentId: menuSystem.id, name: '用户管理', path: '/system/users', component: 'users', sort: 1, type: 1 },
     { id: 3, parentId: menuSystem.id, name: '部门管理', path: '/system/departments', component: 'departments', sort: 2, type: 1 },
     { id: 4, parentId: menuSystem.id, name: '岗位管理', path: '/system/posts', component: 'posts', sort: 3, type: 1 },
     { id: 5, parentId: menuSystem.id, name: '菜单管理', path: '/system/menus', component: 'menus', sort: 4, type: 1 },
     { id: 6, parentId: menuSystem.id, name: '角色管理', path: '/system/roles', component: 'roles', sort: 5, type: 1 },
-    { id: 7, parentId: menuSystem.id, name: '字典管理', path: '/system/dicts', component: 'dicts', sort: 6, type: 1 },
-    { id: 8, parentId: menuSystem.id, name: '参数管理', path: '/system/configs', component: 'configs', sort: 7, type: 1 },
-    { id: 9, parentId: menuSystem.id, name: '通知公告', path: '/system/notices', component: 'notices', sort: 8, type: 1 },
-    { id: 10, parentId: menuSystem.id, name: '操作日志', path: '/system/operate-logs', component: 'operateLogs', sort: 9, type: 1 },
-    { id: 11, parentId: menuSystem.id, name: '登录日志', path: '/system/login-logs', component: 'loginLogs', sort: 10, type: 1 },
-    { id: 12, parentId: menuSystem.id, name: '在线用户', path: '/system/online-users', component: 'onlineUsers', sort: 11, type: 1 },
-    { id: 13, parentId: menuSystem.id, name: '定时任务', path: '/system/jobs', component: 'jobs', sort: 12, type: 1 },
+    { id: 10, parentId: menuMonitor.id, name: '操作日志', path: '/system/operate-logs', component: 'operateLogs', sort: 1, type: 1 },
+    { id: 11, parentId: menuMonitor.id, name: '登录日志', path: '/system/login-logs', component: 'loginLogs', sort: 2, type: 1 },
+    { id: 12, parentId: menuMonitor.id, name: '在线用户', path: '/system/online-users', component: 'onlineUsers', sort: 3, type: 1 },
+    { id: 13, parentId: menuMonitor.id, name: '定时任务', path: '/system/jobs', component: 'jobs', sort: 4, type: 1 },
+    { id: 7, parentId: menuTool.id, name: '字典管理', path: '/system/dicts', component: 'dicts', sort: 1, type: 1 },
+    { id: 8, parentId: menuTool.id, name: '参数管理', path: '/system/configs', component: 'configs', sort: 2, type: 1 },
+    { id: 9, parentId: menuTool.id, name: '通知公告', path: '/system/notices', component: 'notices', sort: 3, type: 1 },
   ];
 
   for (const item of menuItems) {
@@ -182,20 +226,26 @@ async function main() {
     });
   }
 
-  await prisma.role.update({
-    where: { id: adminRole.id },
-    data: {
-      permissions: { set: permissionIds.map((id) => ({ id })) },
-      menus: { set: [menuSystem.id, ...menuItems.map((v) => v.id)].map((id) => ({ id })) },
-    },
+  await prisma.rolePermission.deleteMany({ where: { roleId: adminRole.id } });
+  await prisma.rolePermission.createMany({
+    data: permissionIds.map((permissionId) => ({ roleId: adminRole.id, permissionId })),
+    skipDuplicates: true,
+  });
+  await prisma.roleMenu.deleteMany({ where: { roleId: adminRole.id } });
+  await prisma.roleMenu.createMany({
+    data: [menuSystem.id, menuMonitor.id, menuTool.id, ...menuItems.map((v) => v.id)].map((menuId) => ({ roleId: adminRole.id, menuId })),
+    skipDuplicates: true,
   });
 
-  await prisma.role.update({
-    where: { id: opsRole.id },
-    data: {
-      permissions: { set: permissionIds.slice(0, 3).map((id) => ({ id })) },
-      menus: { set: [1, 2, 10, 11, 12, 13].map((id) => ({ id })) },
-    },
+  await prisma.rolePermission.deleteMany({ where: { roleId: opsRole.id } });
+  await prisma.rolePermission.createMany({
+    data: permissionIds.slice(0, 3).map((permissionId) => ({ roleId: opsRole.id, permissionId })),
+    skipDuplicates: true,
+  });
+  await prisma.roleMenu.deleteMany({ where: { roleId: opsRole.id } });
+  await prisma.roleMenu.createMany({
+    data: [1, 20, 2, 10, 11, 12, 13].map((menuId) => ({ roleId: opsRole.id, menuId })),
+    skipDuplicates: true,
   });
 
   const dictGender = await prisma.dictType.upsert({

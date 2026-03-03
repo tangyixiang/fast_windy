@@ -1,7 +1,9 @@
 import { FastifyInstance } from 'fastify';
-import { SysJob } from '@prisma/client';
+type SysJobModel = {
+  invokeTarget: string;
+};
 
-export type TaskRunner = (fastify: FastifyInstance, job: SysJob) => Promise<string | void>;
+export type TaskRunner = (fastify: FastifyInstance, job: SysJobModel) => Promise<string | void>;
 
 const taskRegistry: Record<string, TaskRunner> = {
   helloTask: async () => {
@@ -15,7 +17,7 @@ const taskRegistry: Record<string, TaskRunner> = {
   },
 };
 
-export const runTaskTarget = async (fastify: FastifyInstance, job: SysJob): Promise<string> => {
+export const runTaskTarget = async (fastify: FastifyInstance, job: SysJobModel): Promise<string> => {
   const runner = taskRegistry[job.invokeTarget];
   if (!runner) {
     throw new Error(`Task target not found: ${job.invokeTarget}`);

@@ -1,0 +1,40 @@
+<svg width="1920" height="1080" viewBox="0 0 1920 1080" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="240" y1="40" x2="1680" y2="1040" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0A2A66" />
+      <stop offset="0.55" stop-color="#114E96" />
+      <stop offset="1" stop-color="#1FA0C9" />
+    </linearGradient>
+    <radialGradient id="glowA" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(365 180) rotate(8) scale(620 480)">
+      <stop stop-color="#9FD6FF" stop-opacity="0.45" />
+      <stop offset="1" stop-color="#9FD6FF" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="glowB" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(1540 910) rotate(-12) scale(560 440)">
+      <stop stop-color="#8CFFE8" stop-opacity="0.36" />
+      <stop offset="1" stop-color="#8CFFE8" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="line" x1="120" y1="960" x2="1800" y2="120" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFFFF" stop-opacity="0" />
+      <stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0.3" />
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+
+  <rect width="1920" height="1080" fill="url(#bg)" />
+  <circle cx="365" cy="180" r="520" fill="url(#glowA)" />
+  <circle cx="1540" cy="910" r="460" fill="url(#glowB)" />
+
+  <g opacity="0.24">
+    <path d="M80 780C290 650 560 630 780 710C995 785 1185 928 1430 905C1605 889 1765 790 1840 640" stroke="url(#line)" stroke-width="2" />
+    <path d="M120 870C340 735 615 700 840 775C1050 845 1240 980 1485 957C1650 941 1800 850 1870 720" stroke="url(#line)" stroke-width="1.5" />
+    <path d="M70 690C275 570 520 550 730 620C955 695 1160 850 1415 830C1600 815 1760 710 1835 560" stroke="url(#line)" stroke-width="1.5" />
+  </g>
+
+  <g opacity="0.28">
+    <circle cx="1460" cy="232" r="7" fill="#FFFFFF" />
+    <circle cx="1510" cy="278" r="4" fill="#C9F2FF" />
+    <circle cx="1570" cy="248" r="5" fill="#E0FBFF" />
+    <circle cx="330" cy="860" r="6" fill="#D6FAFF" />
+    <circle cx="280" cy="810" r="4" fill="#FFFFFF" />
+  </g>
+</svg>

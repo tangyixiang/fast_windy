@@ -46,7 +46,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
       }),
       fastify.prisma.user.update({
         where: { id: user.id },
-        data: { lastLoginAt: new Date() },
+        data: { lastLoginTime: new Date() },
       }),
     ]);
 
@@ -65,9 +65,16 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
     const user = request.user;
     const userData = await fastify.prisma.user.findUnique({
       where: { id: user.id },
-      include: { role: true, dept: true, posts: true },
+      include: { role: true, dept: true, userPosts: { include: { post: true } } },
     });
-    return success(userData);
+    return success(
+      userData
+        ? {
+            ...userData,
+            posts: userData.userPosts.map((v: any) => v.post),
+          }
+        : null
+    );
   });
 
   fastify.post('/api/auth/logout', async (request) => {

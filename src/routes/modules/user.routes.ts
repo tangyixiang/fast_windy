@@ -34,12 +34,16 @@ export const userRoutes: FastifyPluginAsync = async (fastify) => {
         skip,
         take: pageSize,
         orderBy: { id: 'desc' },
-        include: { role: true, dept: true, posts: true },
+        include: { role: true, dept: true, userPosts: { include: { post: true } } },
       }),
       fastify.prisma.user.count({ where }),
     ]);
 
-    return success({ list, total, page, pageSize });
+    const rows = list.map((item: any) => ({
+      ...item,
+      posts: item.userPosts.map((v: any) => v.post),
+    }));
+    return success({ list: rows, total, page, pageSize });
   });
 
   fastify.post('/api/system/users', async (request: FastifyRequest<{ Body: any }>) => {
@@ -50,19 +54,27 @@ export const userRoutes: FastifyPluginAsync = async (fastify) => {
     }
 
     const postIds = parseIdArray(body.postIds);
-    const user = await fastify.prisma.user.create({
-      data: {
-        username: body.username,
-        password: body.password || '123456',
-        nickname: body.nickname,
-        email: body.email,
-        phone: body.phone,
-        avatar: body.avatar,
-        status: Number(body.status ?? 0),
-        deptId: body.deptId ? Number(body.deptId) : null,
-        roleId: Number(body.roleId),
-        posts: postIds.length ? { connect: postIds.map((id) => ({ id })) } : undefined,
-      },
+    const user = await fastify.prisma.$transaction(async (tx) => {
+      const created = await tx.user.create({
+        data: {
+          username: body.username,
+          password: body.password || '123456',
+          nickname: body.nickname,
+          email: body.email,
+          phone: body.phone,
+          avatar: body.avatar,
+          status: Number(body.status ?? 0),
+          deptId: body.deptId ? Number(body.deptId) : null,
+          roleId: Number(body.roleId),
+        },
+      });
+      if (postIds.length) {
+        await tx.userPost.createMany({
+          data: postIds.map((postId) => ({ userId: created.id, postId })),
+          skipDuplicates: true,
+        });
+      }
+      return created;
     });
 
     return success(user);
@@ -73,19 +85,30 @@ export const userRoutes: FastifyPluginAsync = async (fastify) => {
     const body = request.body;
     const postIds = parseIdArray(body.postIds);
 
-    const user = await fastify.prisma.user.update({
-      where: { id },
-      data: {
-        nickname: body.nickname,
-        email: body.email,
-        phone: body.phone,
-        avatar: body.avatar,
-        status: body.status !== undefined ? Number(body.status) : undefined,
-        deptId: body.deptId ? Number(body.deptId) : null,
-        roleId: body.roleId ? Number(body.roleId) : undefined,
-        ...(body.password ? { password: body.password } : {}),
-        posts: body.postIds !== undefined ? { set: postIds.map((postId) => ({ id: postId })) } : undefined,
-      },
+    const user = await fastify.prisma.$transaction(async (tx) => {
+      const updated = await tx.user.update({
+        where: { id },
+        data: {
+          nickname: body.nickname,
+          email: body.email,
+          phone: body.phone,
+          avatar: body.avatar,
+          status: body.status !== undefined ? Number(body.status) : undefined,
+          deptId: body.deptId ? Number(body.deptId) : null,
+          roleId: body.roleId ? Number(body.roleId) : undefined,
+          ...(body.password ? { password: body.password } : {}),
+        },
+      });
+      if (body.postIds !== undefined) {
+        await tx.userPost.deleteMany({ where: { userId: id } });
+        if (postIds.length) {
+          await tx.userPost.createMany({
+            data: postIds.map((postId) => ({ userId: id, postId })),
+            skipDuplicates: true,
+          });
+        }
+      }
+      return updated;
     });
 
     return success(user);

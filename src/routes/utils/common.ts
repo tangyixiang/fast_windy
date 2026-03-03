@@ -52,12 +52,11 @@ export const buildTree = <T extends { id: number; parentId: number | null }>(ite
   return roots;
 };
 
-const getRoleScopeFromConfig = async (fastify: FastifyInstance, roleId: number, roleCode?: string) => {
+const getRoleScope = (roleCode?: string, dataScope?: number) => {
   if (roleCode === 'ADMIN') {
     return 1;
   }
-  const row = await fastify.prisma.config.findUnique({ where: { key: `role:dataScope:${roleId}` } });
-  return row ? Number(row.value || 3) : 3;
+  return Number(dataScope ?? 3);
 };
 
 export const getDeptDescendantIds = async (fastify: FastifyInstance, rootDeptId: number): Promise<number[]> => {
@@ -98,7 +97,7 @@ export const appendUserDataScopeWhere = async (
     return where;
   }
 
-  const scope = await getRoleScopeFromConfig(fastify, me.roleId, me.role?.code);
+  const scope = getRoleScope(me.role?.code, me.role?.dataScope);
 
   if (scope === 1) {
     return where;

@@ -8,7 +8,7 @@ export default function DictDataPage(ctx: PageContext) {
       title="字典数据"
       api={systemApi.dictData}
       columns={[
-        { title: '字典类型', dataIndex: ['dictType', 'name'] },
+        { title: '字典类型', dataIndex: ['dict_type', 'name'] },
         { title: '标签', dataIndex: 'label' },
         { title: '值', dataIndex: 'value' },
         { title: '排序', dataIndex: 'sort' },
