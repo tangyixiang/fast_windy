@@ -1,0 +1,161 @@
+import { useEffect, useState } from 'react';
+import { App, Button, Form, Input, InputNumber, Modal, Popconfirm, Space, Table, TreeSelect } from 'antd';
+
+interface TreeNode<Id extends string | number = number> {
+  id: Id;
+  parentId?: Id | null;
+  name: string;
+  [key: string]: unknown;
+  children?: TreeNode<Id>[];
+}
+
+interface TreeCrudApi<Id extends string | number = number> {
+  tree: () => Promise<unknown>;
+  create: (payload: Record<string, unknown>) => Promise<unknown>;
+  update: (id: Id, payload: Record<string, unknown>) => Promise<unknown>;
+  remove: (id: Id) => Promise<unknown>;
+}
+
+interface TreeCrudPageProps<Id extends string | number = number> {
+  title: string;
+  api: TreeCrudApi<Id>;
+  extraFields?: React.ReactNode;
+}
+
+interface TreeSelectNode {
+  title: string;
+  value: string | number;
+  key: string | number;
+  children?: TreeSelectNode[];
+}
+
+const mapTree = <Id extends string | number>(list: TreeNode<Id>[]): TreeSelectNode[] =>
+  list.map((item) => ({
+    title: item.name,
+    value: item.id,
+    key: item.id,
+    children: item.children ? mapTree(item.children) : undefined,
+  }));
+
+export default function TreeCrudPage<Id extends string | number = number>({
+  title,
+  api,
+  extraFields,
+}: TreeCrudPageProps<Id>) {
+  const { message } = App.useApp();
+  const [loading, setLoading] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [list, setList] = useState<TreeNode<Id>[]>([]);
+  const [editing, setEditing] = useState<TreeNode<Id> | null>(null);
+  const [form] = Form.useForm();
+
+  const loadData = async () => {
+    setLoading(true);
+    try {
+      const raw = await api.tree();
+      const payload = (raw as { data?: unknown })?.data ?? raw;
+      setList((Array.isArray(payload) ? payload : []) as TreeNode<Id>[]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadData();
+  }, []);
+
+  const submit = async () => {
+    const values = await form.validateFields();
+    if (editing) {
+      await api.update(editing.id, values);
+      message.success('更新成功');
+    } else {
+      await api.create(values);
+      message.success('新增成功');
+    }
+    setOpen(false);
+    await loadData();
+  };
+
+  return (
+    <div className="module-panel">
+      <div className="module-header">
+        <h3>{title}</h3>
+        <Button
+          type="primary"
+          onClick={() => {
+            setEditing(null);
+            form.resetFields();
+            setOpen(true);
+          }}
+        >
+          新增
+        </Button>
+      </div>
+
+      <Table<TreeNode<Id>>
+        rowKey="id"
+        loading={loading}
+        dataSource={list}
+        pagination={false}
+        columns={[
+          { title: '名称', dataIndex: 'name', key: 'name' },
+          { title: '排序', dataIndex: 'sort', key: 'sort', width: 120 },
+          {
+            title: '操作',
+            key: 'action',
+            width: 220,
+            render: (_, record) => (
+              <Space>
+                <Button
+                  size="small"
+                  onClick={() => {
+                    setEditing(record);
+                    form.setFieldsValue(record);
+                    setOpen(true);
+                  }}
+                >
+                  编辑
+                </Button>
+                <Popconfirm
+                  title="确认删除?"
+                  onConfirm={async () => {
+                    await api.remove(record.id);
+                    message.success('删除成功');
+                    await loadData();
+                  }}
+                >
+                  <Button danger size="small">删除</Button>
+                </Popconfirm>
+              </Space>
+            ),
+          },
+        ]}
+      />
+
+      <Modal
+        title={editing ? `编辑${title}` : `新增${title}`}
+        open={open}
+        onCancel={() => setOpen(false)}
+        onOk={() => void submit()}
+      >
+        <Form form={form} layout="vertical">
+          <Form.Item name="name" label="名称" rules={[{ required: true, message: '请输入名称' }]}>
+            <Input />
+          </Form.Item>
+          <Form.Item name="parentId" label="上级">
+            <TreeSelect
+              allowClear
+              treeData={mapTree(list)}
+              placeholder="请选择上级"
+            />
+          </Form.Item>
+          <Form.Item name="sort" label="排序" initialValue={0}>
+            <InputNumber style={{ width: '100%' }} />
+          </Form.Item>
+          {extraFields}
+        </Form>
+      </Modal>
+    </div>
+  );
+}

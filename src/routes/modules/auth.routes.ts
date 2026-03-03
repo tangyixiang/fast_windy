@@ -1,0 +1,93 @@
+// @ts-nocheck
+import { FastifyPluginAsync } from 'fastify';
+import { success, error } from '../../utils/response';
+import { sessionStore } from '../../services/session-store';
+
+export const authRoutes: FastifyPluginAsync = async (fastify) => {
+  fastify.post('/api/auth/login', async (request: any) => {
+    const { username, password } = request.body;
+    const user = await fastify.prisma.user.findUnique({
+      where: { username },
+      include: { role: true },
+    });
+
+    if (!user || user.password !== password) {
+      await fastify.prisma.loginLog.create({
+        data: {
+          username,
+          ip: request.ip,
+          browser: request.headers['user-agent'],
+          os: request.headers['sec-ch-ua-platform'] as string,
+          status: 1,
+          msg: 'Invalid username or password',
+        },
+      });
+      return error('Invalid username or password', 401);
+    }
+
+    const token = fastify.jwt.sign({
+      id: user.id,
+      username: user.username,
+      roleId: user.roleId,
+      roleCode: user.role.code,
+    });
+
+    await Promise.all([
+      fastify.prisma.loginLog.create({
+        data: {
+          userId: user.id,
+          username: user.username,
+          ip: request.ip,
+          browser: request.headers['user-agent'],
+          os: request.headers['sec-ch-ua-platform'] as string,
+          status: 0,
+          msg: '登录成功',
+        },
+      }),
+      fastify.prisma.user.update({
+        where: { id: user.id },
+        data: { lastLoginAt: new Date() },
+      }),
+    ]);
+
+    await sessionStore.add(token, {
+      userId: user.id,
+      username: user.username,
+      ip: request.ip,
+      userAgent: request.headers['user-agent'],
+      loginAt: new Date().toISOString(),
+    });
+
+    return success({ token });
+  });
+
+  fastify.get('/api/auth/profile', async (request) => {
+    const user = request.user;
+    const userData = await fastify.prisma.user.findUnique({
+      where: { id: user.id },
+      include: { role: true, dept: true, posts: true },
+    });
+    return success(userData);
+  });
+
+  fastify.post('/api/auth/logout', async (request) => {
+    const authorization = request.headers.authorization;
+    if (authorization && authorization.startsWith('Bearer ')) {
+      const token = authorization.replace('Bearer ', '').trim();
+      await sessionStore.invalidate(token);
+    }
+
+    await fastify.prisma.loginLog.create({
+      data: {
+        username: (request.user as any)?.username || 'anonymous',
+        ip: request.ip,
+        browser: request.headers['user-agent'],
+        os: request.headers['sec-ch-ua-platform'] as string,
+        status: 0,
+        msg: '退出登录',
+      },
+    });
+
+    return success(true);
+  });
+};

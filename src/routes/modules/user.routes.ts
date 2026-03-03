@@ -1,0 +1,137 @@
+// @ts-nocheck
+import { FastifyPluginAsync, FastifyRequest } from 'fastify';
+import fs from 'fs/promises';
+import path from 'path';
+import { error, success } from '../../utils/response';
+import { appendUserDataScopeWhere, parseIdArray, parsePage, type PageQuery } from '../utils/common';
+
+export const userRoutes: FastifyPluginAsync = async (fastify) => {
+  fastify.get<{ Querystring: PageQuery }>('/api/system/users', async (request) => {
+    const { page, pageSize, skip } = parsePage(request.query);
+    const keyword = request.query.keyword?.trim();
+
+    const where: any = {
+      ...(request.query.status !== undefined && request.query.status !== ''
+        ? { status: Number(request.query.status) }
+        : {}),
+      ...(request.query.deptId ? { deptId: Number(request.query.deptId) } : {}),
+      ...(keyword
+        ? {
+            OR: [
+              { username: { contains: keyword } },
+              { nickname: { contains: keyword } },
+              { phone: { contains: keyword } },
+            ],
+          }
+        : {}),
+    };
+
+    await appendUserDataScopeWhere(fastify, request.user, where);
+
+    const [list, total] = await Promise.all([
+      fastify.prisma.user.findMany({
+        where,
+        skip,
+        take: pageSize,
+        orderBy: { id: 'desc' },
+        include: { role: true, dept: true, posts: true },
+      }),
+      fastify.prisma.user.count({ where }),
+    ]);
+
+    return success({ list, total, page, pageSize });
+  });
+
+  fastify.post('/api/system/users', async (request: FastifyRequest<{ Body: any }>) => {
+    const body = request.body;
+    const exists = await fastify.prisma.user.findUnique({ where: { username: body.username } });
+    if (exists) {
+      return error('用户名已存在', 400);
+    }
+
+    const postIds = parseIdArray(body.postIds);
+    const user = await fastify.prisma.user.create({
+      data: {
+        username: body.username,
+        password: body.password || '123456',
+        nickname: body.nickname,
+        email: body.email,
+        phone: body.phone,
+        avatar: body.avatar,
+        status: Number(body.status ?? 0),
+        deptId: body.deptId ? Number(body.deptId) : null,
+        roleId: Number(body.roleId),
+        posts: postIds.length ? { connect: postIds.map((id) => ({ id })) } : undefined,
+      },
+    });
+
+    return success(user);
+  });
+
+  fastify.put('/api/system/users/:id', async (request: FastifyRequest<{ Params: { id: string }; Body: any }>) => {
+    const id = Number(request.params.id);
+    const body = request.body;
+    const postIds = parseIdArray(body.postIds);
+
+    const user = await fastify.prisma.user.update({
+      where: { id },
+      data: {
+        nickname: body.nickname,
+        email: body.email,
+        phone: body.phone,
+        avatar: body.avatar,
+        status: body.status !== undefined ? Number(body.status) : undefined,
+        deptId: body.deptId ? Number(body.deptId) : null,
+        roleId: body.roleId ? Number(body.roleId) : undefined,
+        ...(body.password ? { password: body.password } : {}),
+        posts: body.postIds !== undefined ? { set: postIds.map((postId) => ({ id: postId })) } : undefined,
+      },
+    });
+
+    return success(user);
+  });
+
+  fastify.patch('/api/system/users/:id/status', async (request: FastifyRequest<{ Params: { id: string }; Body: { status: number } }>) => {
+    const id = Number(request.params.id);
+    const user = await fastify.prisma.user.update({ where: { id }, data: { status: Number(request.body.status) } });
+    return success(user);
+  });
+
+  fastify.patch('/api/system/users/:id/reset-password', async (request: FastifyRequest<{ Params: { id: string }; Body: { password: string } }>) => {
+    const id = Number(request.params.id);
+    const user = await fastify.prisma.user.update({ where: { id }, data: { password: request.body.password || '123456' } });
+    return success(user);
+  });
+
+  fastify.patch('/api/system/users/reset-password/batch', async (request: FastifyRequest<{ Body: { userIds: number[]; password?: string } }>) => {
+    const userIds = parseIdArray(request.body.userIds || []);
+    const password = request.body.password || '123456';
+    const result = await fastify.prisma.user.updateMany({
+      where: { id: { in: userIds } },
+      data: { password },
+    });
+    return success({ updated: result.count });
+  });
+
+  fastify.post('/api/system/users/upload-avatar', async (request: FastifyRequest<{ Body: { filename: string; contentBase64: string } }>) => {
+    const { filename, contentBase64 } = request.body;
+    if (!filename || !contentBase64) {
+      return error('filename/contentBase64 必填', 400);
+    }
+
+    const safeName = `${Date.now()}-${filename.replace(/[^a-zA-Z0-9.\-_]/g, '')}`;
+    const uploadDir = path.resolve(process.cwd(), 'uploads');
+    await fs.mkdir(uploadDir, { recursive: true });
+    const filePath = path.resolve(uploadDir, safeName);
+
+    const base64 = contentBase64.includes(',') ? contentBase64.split(',')[1] : contentBase64;
+    await fs.writeFile(filePath, Buffer.from(base64, 'base64'));
+
+    return success({ url: `/uploads/${safeName}` });
+  });
+
+  fastify.delete('/api/system/users/:id', async (request: FastifyRequest<{ Params: { id: string } }>) => {
+    await fastify.prisma.user.delete({ where: { id: Number(request.params.id) } });
+    return success(true);
+  });
+};
