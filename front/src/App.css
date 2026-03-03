@@ -13,6 +13,53 @@
   box-shadow: 8px 0 24px rgb(9 24 54 / 18%);
 }
 
+.shell-sider .ant-layout-sider-children {
+  background: transparent;
+}
+
+.shell-sider .ant-menu-dark,
+.shell-sider .ant-menu-dark > .ant-menu {
+  background: transparent;
+}
+
+.shell-sider .ant-menu-dark .ant-menu-item,
+.shell-sider .ant-menu-dark .ant-menu-submenu-title {
+  color: rgb(236 243 255 / 88%);
+}
+
+.shell-sider .ant-menu-dark .ant-menu-item:hover,
+.shell-sider .ant-menu-dark .ant-menu-submenu-title:hover {
+  color: #fff;
+  background: rgb(255 255 255 / 10%);
+}
+
+.shell-sider .ant-menu-dark .ant-menu-item-selected {
+  color: #fff;
+  background: rgb(255 255 255 / 16%);
+}
+
+.shell-sider .ant-menu-dark .ant-menu-submenu-selected > .ant-menu-submenu-title {
+  color: #fff;
+}
+
+.shell-sider .ant-menu-dark .ant-menu-sub {
+  background: rgb(255 255 255 / 4%) !important;
+}
+
+.shell-sider .ant-menu-dark .ant-menu-sub .ant-menu-item {
+  color: rgb(236 243 255 / 84%);
+}
+
+.shell-sider .ant-menu-dark .ant-menu-sub .ant-menu-item:hover {
+  color: #fff;
+  background: rgb(255 255 255 / 10%);
+}
+
+.shell-sider .ant-menu-dark .ant-menu-sub .ant-menu-item-selected {
+  color: #fff;
+  background: rgb(255 255 255 / 16%);
+}
+
 .brand {
   height: 64px;
   line-height: 64px;
@@ -38,6 +85,20 @@
   padding: 20px;
 }
 
+.shell-tabs {
+  background: rgb(255 255 255 / 78%);
+  border-bottom: 1px solid #e6ebf5;
+  padding: 8px 14px 0;
+}
+
+.shell-tabs .ant-tabs {
+  margin: 0;
+}
+
+.shell-tabs .ant-tabs-nav {
+  margin: 0;
+}
+
 .module-panel {
   background: #fff;
   border-radius: 12px;
@@ -56,6 +117,18 @@
   margin: 0;
   font-size: 18px;
   color: #172b4d;
+}
+
+.action-buttons .ant-btn.ant-btn-sm:not(:disabled):not(.ant-btn-dangerous) {
+  background: #fff;
+  border-color: #d9d9d9;
+  color: #1f1f1f;
+}
+
+.action-buttons .ant-btn.ant-btn-sm:not(:disabled):not(.ant-btn-dangerous):hover {
+  background: #fff;
+  border-color: #4096ff;
+  color: #1677ff;
 }
 
 .form-grid {

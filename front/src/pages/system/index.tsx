@@ -1,4 +1,4 @@
-import type { MenuKey } from '../../layout/AdminLayout';
+import type { MenuKey } from '../../router/menuRoute';
 import type { PageContext } from './types';
 import DashboardPage from '../dashboard/DashboardPage';
 import UserPage from './UserPage';

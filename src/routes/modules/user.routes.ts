@@ -42,6 +42,7 @@ export const userRoutes: FastifyPluginAsync = async (fastify) => {
     const rows = list.map((item: any) => ({
       ...item,
       posts: item.userPosts.map((v: any) => v.post),
+      postIds: item.userPosts.map((v: any) => v.postId),
     }));
     return success({ list: rows, total, page, pageSize });
   });

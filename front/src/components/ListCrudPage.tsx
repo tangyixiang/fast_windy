@@ -24,6 +24,7 @@ export interface FieldSchema {
   type?: FieldType;
   required?: boolean;
   options?: Array<{ label: string; value: string | number }>;
+  multiple?: boolean;
   span?: number;
 }
 
@@ -73,7 +74,7 @@ const renderByType = (field: FieldSchema) => {
     case 'switch':
       return <Switch checkedChildren="启用" unCheckedChildren="停用" />;
     case 'select':
-      return <Select options={field.options || []} />;
+      return <Select options={field.options || []} mode={field.multiple ? 'multiple' : undefined} allowClear />;
     case 'textarea':
       return <Input.TextArea rows={4} />;
     default:
@@ -149,8 +150,19 @@ export default function ListCrudPage<T extends Record<string, unknown>, Id exten
 
   const openEdit = (record: T) => {
     setEditing(record);
-    form.setFieldsValue(record as Record<string, unknown>);
+    // Avoid sharing mutable references (e.g. array fields) with table row data.
+    const nextValues =
+      typeof structuredClone === 'function'
+        ? structuredClone(record as Record<string, unknown>)
+        : JSON.parse(JSON.stringify(record));
+    form.setFieldsValue(nextValues);
     setOpen(true);
+  };
+
+  const closeModal = () => {
+    setOpen(false);
+    setEditing(null);
+    form.resetFields();
   };
 
   const submit = async () => {
@@ -162,7 +174,7 @@ export default function ListCrudPage<T extends Record<string, unknown>, Id exten
       await props.api.create(values);
       message.success('新增成功');
     }
-    setOpen(false);
+    closeModal();
     await loadData();
   };
 
@@ -177,7 +189,7 @@ export default function ListCrudPage<T extends Record<string, unknown>, Id exten
         key: 'action',
         width: 260,
         render: (_, record) => (
-          <Space>
+          <Space className="action-buttons">
             {editable && props.api.update && <Button size="small" onClick={() => openEdit(record)}>编辑</Button>}
             {props.rowActions ? props.rowActions(record, loadData) : null}
             {props.api.remove && (
@@ -189,7 +201,7 @@ export default function ListCrudPage<T extends Record<string, unknown>, Id exten
                   await loadData();
                 }}
               >
-                <Button danger size="small">删除</Button>
+                <Button type="primary" danger size="small">删除</Button>
               </Popconfirm>
             )}
           </Space>
@@ -274,15 +286,31 @@ export default function ListCrudPage<T extends Record<string, unknown>, Id exten
       <Modal
         title={editing ? `编辑${props.title}` : `新增${props.title}`}
         open={open}
-        onCancel={() => setOpen(false)}
+        onCancel={closeModal}
         onOk={() => void submit()}
+        okText="确认"
+        cancelText="取消"
+        styles={{ body: { paddingTop: 20 } }}
+        destroyOnClose
         width={760}
       >
-        <Form form={form} layout="vertical" initialValues={props.initialValues}>
+        <Form
+          form={form}
+          layout="horizontal"
+          labelCol={{ flex: '96px' }}
+          wrapperCol={{ flex: 'auto' }}
+          labelAlign="right"
+          initialValues={props.initialValues}
+        >
           <div className="form-grid">
-            {(props.fields || []).map((field) => (
+            {(props.fields || []).map((field) => {
+              const isRemarkTextarea =
+                field.type === 'textarea' &&
+                (field.name.toLowerCase() === 'remark' || field.label.includes('备注'));
+              const isWide = field.span === 2 || isRemarkTextarea;
+              return (
               <Form.Item
-                className={field.span === 2 ? 'field-wide' : ''}
+                className={isWide ? 'field-wide' : ''}
                 key={field.name}
                 name={field.name}
                 label={field.label}
@@ -291,7 +319,8 @@ export default function ListCrudPage<T extends Record<string, unknown>, Id exten
               >
                 {renderByType(field)}
               </Form.Item>
-            ))}
+              );
+            })}
           </div>
         </Form>
       </Modal>

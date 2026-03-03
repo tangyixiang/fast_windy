@@ -14,14 +14,13 @@ import {
   UnorderedListOutlined,
   UserOutlined,
 } from '@ant-design/icons';
-import { Button, Layout, Menu, Space, Typography } from 'antd';
+import { Button, Layout, Menu, Space, Tabs, Typography } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
 import type { ItemType, MenuItemType } from 'antd/es/menu/interface';
+import type { MenuKey } from '../router/menuRoute';
 
 const { Header, Sider, Content } = Layout;
 const { Text } = Typography;
-
-export type MenuKey = string;
 
 export interface NavMenuNode {
   id: number;
@@ -29,7 +28,7 @@ export interface NavMenuNode {
   icon?: string | null;
   path?: string | null;
   component?: string | null;
-  pageKey?: string | null;
+  pageKey?: MenuKey | null;
   type?: number;
   children?: NavMenuNode[];
 }
@@ -105,12 +104,25 @@ interface Props {
   activeKey: MenuKey;
   username?: string;
   menus?: NavMenuNode[];
+  tabs: Array<{ key: MenuKey; label: string; closable?: boolean }>;
   onChangeMenu: (key: MenuKey) => void;
+  onChangeTab: (key: MenuKey) => void;
+  onCloseTab: (key: MenuKey) => void;
   onLogout: () => void;
   children: React.ReactNode;
 }
 
-export default function AdminLayout({ activeKey, username, menus = [], onChangeMenu, onLogout, children }: Props) {
+export default function AdminLayout({
+  activeKey,
+  username,
+  menus = [],
+  tabs,
+  onChangeMenu,
+  onChangeTab,
+  onCloseTab,
+  onLogout,
+  children,
+}: Props) {
   const { items, activeParentKeys } = useMemo(() => {
     const hasDashboard = menus.some((item) => item.pageKey === 'dashboard');
     const mergedMenus = hasDashboard ? menus : [staticDashboardMenu, ...menus];
@@ -151,6 +163,20 @@ export default function AdminLayout({ activeKey, username, menus = [], onChangeM
             </Button>
           </Space>
         </Header>
+        <div className="shell-tabs">
+          <Tabs
+            hideAdd
+            type="editable-card"
+            activeKey={activeKey}
+            items={tabs}
+            onChange={(key) => onChangeTab(key as MenuKey)}
+            onEdit={(targetKey, action) => {
+              if (action === 'remove' && targetKey) {
+                onCloseTab(targetKey as MenuKey);
+              }
+            }}
+          />
+        </div>
         <Content className="shell-content">{children}</Content>
       </Layout>
     </Layout>

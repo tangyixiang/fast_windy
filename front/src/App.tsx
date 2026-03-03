@@ -1,13 +1,21 @@
 import { useEffect, useState } from 'react';
 import { App as AntdApp, Modal, Select, Table, Tag, Tree, Typography } from 'antd';
 import dayjs from 'dayjs';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { authApi, systemApi } from './api/system';
 import type { RawMenuNode } from './api/system';
 import type { UserInfo } from './types';
 import LoginPage from './pages/auth/LoginPage';
-import AdminLayout, { type MenuKey, type NavMenuNode } from './layout/AdminLayout';
+import AdminLayout, { type NavMenuNode } from './layout/AdminLayout';
 import { renderSystemPage } from './pages/system';
 import type { OptionItem } from './pages/system/types';
+import {
+  DEFAULT_MENU_KEY,
+  getMenuKeyByPath,
+  getPathByMenuKey,
+  staticMenuTitleMap,
+  type MenuKey,
+} from './router/menuRoute';
 import './App.css';
 
 const { Title } = Typography;
@@ -40,24 +48,6 @@ const componentToPageKeyMap: Record<string, MenuKey> = {
   loginLogs: 'loginLogs',
   onlineUsers: 'onlineUsers',
   jobs: 'jobs',
-};
-
-const pathToPageKeyMap: Record<string, MenuKey> = {
-  '/dashboard': 'dashboard',
-  '/system/users': 'users',
-  '/system/departments': 'departments',
-  '/system/posts': 'posts',
-  '/system/menus': 'menus',
-  '/system/roles': 'roles',
-  '/system/dict-types': 'dictTypes',
-  '/system/dict-data': 'dictData',
-  '/system/dicts': 'dictTypes',
-  '/system/configs': 'configs',
-  '/system/notices': 'notices',
-  '/system/operate-logs': 'operateLogs',
-  '/system/login-logs': 'loginLogs',
-  '/system/online-users': 'onlineUsers',
-  '/system/jobs': 'jobs',
 };
 
 function buildMenuTreeFromFlat(list: RawMenuNode[]): RawMenuNode[] {
@@ -104,7 +94,7 @@ function normalizeNavMenus(raw: unknown): NavMenuNode[] {
 
     const component = node.component?.trim() || '';
     const path = node.path?.trim() || '';
-    const pageKey = componentToPageKeyMap[component] || pathToPageKeyMap[path] || null;
+    const pageKey = componentToPageKeyMap[component] || (path ? getMenuKeyByPath(path) : null) || null;
 
     return {
       id: node.id,
@@ -150,10 +140,23 @@ function getFirstPageKey(nodes: NavMenuNode[]): MenuKey | null {
   return null;
 }
 
+function buildMenuTitleMap(nodes: NavMenuNode[], acc: Partial<Record<MenuKey, string>> = {}) {
+  nodes.forEach((node) => {
+    if (node.pageKey) {
+      acc[node.pageKey as MenuKey] = node.name;
+    }
+    if (node.children?.length) {
+      buildMenuTitleMap(node.children, acc);
+    }
+  });
+  return acc;
+}
+
 export default function App() {
   const { message } = AntdApp.useApp();
+  const location = useLocation();
+  const navigate = useNavigate();
   const [token, setToken] = useState(localStorage.getItem('fw_token') || '');
-  const [activeKey, setActiveKey] = useState<MenuKey>('dashboard');
   const [profile, setProfile] = useState<UserInfo | null>(null);
   const [roles, setRoles] = useState<OptionItem[]>([]);
   const [posts, setPosts] = useState<OptionItem[]>([]);
@@ -161,9 +164,17 @@ export default function App() {
   const [dictTypes, setDictTypes] = useState<OptionItem[]>([]);
   const [menuTree, setMenuTree] = useState<any[]>([]);
   const [sideMenus, setSideMenus] = useState<NavMenuNode[]>([]);
+  const [openTabKeys, setOpenTabKeys] = useState<MenuKey[]>([DEFAULT_MENU_KEY]);
   const [permissions, setPermissions] = useState<Array<{ id: number; name: string }>>([]);
   const [roleAuth, setRoleAuth] = useState<RoleAuthState>({ open: false, menuIds: [], permissionIds: [] });
   const [jobLogState, setJobLogState] = useState<{ open: boolean; id?: number; logs: any[] }>({ open: false, logs: [] });
+  const activeKey = getMenuKeyByPath(location.pathname) || DEFAULT_MENU_KEY;
+  const menuTitleMap = buildMenuTitleMap(sideMenus);
+  const tabs = openTabKeys.map((key) => ({
+    key,
+    label: menuTitleMap[key] || staticMenuTitleMap[key] || key,
+    closable: key !== DEFAULT_MENU_KEY,
+  }));
 
   const boot = async () => {
     if (!token) {
@@ -207,12 +218,6 @@ export default function App() {
 
     const mappedSideMenus = normalizeNavMenus(sideMenusRes);
     setSideMenus(mappedSideMenus);
-    setActiveKey((prev) => {
-      if (prev === 'dashboard' || hasPageKey(mappedSideMenus, prev)) {
-        return prev;
-      }
-      return getFirstPageKey(mappedSideMenus) || 'dashboard';
-    });
 
     setPermissions((permissionsRes as any) || []);
   };
@@ -221,6 +226,34 @@ export default function App() {
     void boot();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
+
+  useEffect(() => {
+    if (!token || !activeKey) {
+      return;
+    }
+    setOpenTabKeys((prev) => (prev.includes(activeKey) ? prev : [...prev, activeKey]));
+  }, [token, activeKey]);
+
+  useEffect(() => {
+    if (!token) {
+      return;
+    }
+    if (getMenuKeyByPath(location.pathname)) {
+      return;
+    }
+    navigate(getPathByMenuKey(DEFAULT_MENU_KEY), { replace: true });
+  }, [token, location.pathname, navigate]);
+
+  useEffect(() => {
+    if (!token || sideMenus.length === 0 || activeKey === DEFAULT_MENU_KEY) {
+      return;
+    }
+    if (hasPageKey(sideMenus, activeKey)) {
+      return;
+    }
+    const fallback = getFirstPageKey(sideMenus) || DEFAULT_MENU_KEY;
+    navigate(getPathByMenuKey(fallback), { replace: true });
+  }, [token, sideMenus, activeKey, navigate]);
 
   const handleLogin = async (payload: { username: string; password: string }) => {
     const res = await authApi.login(payload);
@@ -234,6 +267,8 @@ export default function App() {
     localStorage.removeItem('fw_token');
     setToken('');
     setProfile(null);
+    setOpenTabKeys([DEFAULT_MENU_KEY]);
+    navigate('/');
     message.success('已退出登录');
   };
 
@@ -247,6 +282,30 @@ export default function App() {
     });
   };
 
+  const handleChangeMenu = (key: MenuKey) => {
+    navigate(getPathByMenuKey(key));
+  };
+
+  const handleCloseTab = (key: MenuKey) => {
+    if (key === DEFAULT_MENU_KEY) {
+      return;
+    }
+
+    setOpenTabKeys((prev) => {
+      const closeIndex = prev.indexOf(key);
+      if (closeIndex === -1) {
+        return prev;
+      }
+
+      const next = prev.filter((item) => item !== key);
+      if (activeKey === key) {
+        const fallback = next[closeIndex - 1] || next[closeIndex] || DEFAULT_MENU_KEY;
+        navigate(getPathByMenuKey(fallback));
+      }
+      return next;
+    });
+  };
+
   if (!token) {
     return <LoginPage onLogin={handleLogin} />;
   }
@@ -256,7 +315,10 @@ export default function App() {
       <AdminLayout
         activeKey={activeKey}
         menus={sideMenus}
-        onChangeMenu={setActiveKey}
+        tabs={tabs}
+        onChangeMenu={handleChangeMenu}
+        onChangeTab={handleChangeMenu}
+        onCloseTab={handleCloseTab}
         onLogout={() => void handleLogout()}
         username={profile?.nickname || profile?.username}
       >

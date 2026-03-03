@@ -64,6 +64,12 @@ export default function TreeCrudPage<Id extends string | number = number>({
     void loadData();
   }, []);
 
+  const closeModal = () => {
+    setOpen(false);
+    setEditing(null);
+    form.resetFields();
+  };
+
   const submit = async () => {
     const values = await form.validateFields();
     if (editing) {
@@ -73,7 +79,7 @@ export default function TreeCrudPage<Id extends string | number = number>({
       await api.create(values);
       message.success('新增成功');
     }
-    setOpen(false);
+    closeModal();
     await loadData();
   };
 
@@ -106,12 +112,16 @@ export default function TreeCrudPage<Id extends string | number = number>({
             key: 'action',
             width: 220,
             render: (_, record) => (
-              <Space>
+              <Space className="action-buttons">
                 <Button
                   size="small"
                   onClick={() => {
                     setEditing(record);
-                    form.setFieldsValue(record);
+                    const nextValues =
+                      typeof structuredClone === 'function'
+                        ? structuredClone(record)
+                        : JSON.parse(JSON.stringify(record));
+                    form.setFieldsValue(nextValues);
                     setOpen(true);
                   }}
                 >
@@ -125,7 +135,7 @@ export default function TreeCrudPage<Id extends string | number = number>({
                     await loadData();
                   }}
                 >
-                  <Button danger size="small">删除</Button>
+                  <Button type="primary" danger size="small">删除</Button>
                 </Popconfirm>
               </Space>
             ),
@@ -136,10 +146,20 @@ export default function TreeCrudPage<Id extends string | number = number>({
       <Modal
         title={editing ? `编辑${title}` : `新增${title}`}
         open={open}
-        onCancel={() => setOpen(false)}
+        onCancel={closeModal}
         onOk={() => void submit()}
+        okText="确认"
+        cancelText="取消"
+        styles={{ body: { paddingTop: 20 } }}
+        destroyOnClose
       >
-        <Form form={form} layout="vertical">
+        <Form
+          form={form}
+          layout="horizontal"
+          labelCol={{ flex: '96px' }}
+          wrapperCol={{ flex: 'auto' }}
+          labelAlign="right"
+        >
           <Form.Item name="name" label="名称" rules={[{ required: true, message: '请输入名称' }]}>
             <Input />
           </Form.Item>
