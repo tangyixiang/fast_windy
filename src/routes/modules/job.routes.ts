@@ -1,9 +1,33 @@
-// @ts-nocheck
 import { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { success } from '../../utils/response';
 import { parsePage, type PageQuery } from '../utils/common';
 import { getSchedulerService } from '../../services/scheduler';
 import { listTaskTargets } from '../../tasks/registry';
+import { integerLikeSchema, nonEmptyStringSchema } from '../utils/schema';
+import { validateRequiredFields } from '../utils/validator';
+
+type JobSaveBody = {
+  name: string;
+  group?: string;
+  invokeTarget: string;
+  cronExpression: string;
+  status?: number | string;
+  remark?: string;
+};
+
+const jobSaveBodySchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['name', 'invokeTarget', 'cronExpression'],
+  properties: {
+    name: nonEmptyStringSchema,
+    group: { type: 'string' },
+    invokeTarget: nonEmptyStringSchema,
+    cronExpression: nonEmptyStringSchema,
+    status: integerLikeSchema,
+    remark: { type: 'string' },
+  },
+} as const;
 
 export const jobRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get<{ Querystring: PageQuery }>('/api/system/jobs', async (request) => {
@@ -25,7 +49,15 @@ export const jobRoutes: FastifyPluginAsync = async (fastify) => {
     return success({ list, total, page, pageSize, taskTargets: listTaskTargets() });
   });
 
-  fastify.post('/api/system/jobs', async (request: FastifyRequest<{ Body: any }>) => {
+  fastify.post<{ Body: JobSaveBody }>('/api/system/jobs', {
+    schema: { body: jobSaveBodySchema },
+  }, async (request) => {
+    validateRequiredFields(request, [
+      { key: 'name', label: '任务名' },
+      { key: 'invokeTarget', label: '调用目标' },
+      { key: 'cronExpression', label: 'Cron表达式' },
+    ], '新增任务', {}, ['name', 'group', 'invokeTarget', 'cronExpression', 'status', 'remark']);
+
     const job = await fastify.prisma.sysJob.create({
       data: {
         name: request.body.name,
@@ -41,7 +73,15 @@ export const jobRoutes: FastifyPluginAsync = async (fastify) => {
     return success(job);
   });
 
-  fastify.put('/api/system/jobs/:id', async (request: FastifyRequest<{ Params: { id: string }; Body: any }>) => {
+  fastify.put<{ Params: { id: string }; Body: JobSaveBody }>('/api/system/jobs/:id', {
+    schema: { body: jobSaveBodySchema },
+  }, async (request) => {
+    validateRequiredFields(request, [
+      { key: 'name', label: '任务名' },
+      { key: 'invokeTarget', label: '调用目标' },
+      { key: 'cronExpression', label: 'Cron表达式' },
+    ], '更新任务', { jobId: Number(request.params.id) }, ['name', 'group', 'invokeTarget', 'cronExpression', 'status', 'remark']);
+
     const job = await fastify.prisma.sysJob.update({
       where: { id: Number(request.params.id) },
       data: {

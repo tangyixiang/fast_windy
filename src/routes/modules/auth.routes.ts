@@ -1,10 +1,39 @@
-// @ts-nocheck
-import { FastifyPluginAsync } from 'fastify';
+import { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { success, error } from '../../utils/response';
 import { sessionStore } from '../../services/session-store';
+import { nonEmptyStringSchema } from '../utils/schema';
+import { validateRequiredFields } from '../utils/validator';
+
+type LoginBody = {
+  username: string;
+  password: string;
+};
+
+const loginBodySchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['username', 'password'],
+  properties: {
+    username: nonEmptyStringSchema,
+    password: nonEmptyStringSchema,
+  },
+} as const;
 
 export const authRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.post('/api/auth/login', async (request: any) => {
+  fastify.post<{ Body: LoginBody }>('/api/auth/login', {
+    schema: { body: loginBodySchema },
+  }, async (request) => {
+    validateRequiredFields(
+      request,
+      [
+        { key: 'username', label: '账号' },
+        { key: 'password', label: '密码' },
+      ],
+      '登录',
+      {},
+      ['username', 'password'],
+    );
+
     const { username, password } = request.body;
     const user = await fastify.prisma.user.findUnique({
       where: { username },

@@ -1,7 +1,37 @@
-// @ts-nocheck
 import { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { error, success } from '../../utils/response';
 import { buildTree } from '../utils/common';
+import { booleanLikeSchema, integerLikeSchema, nonEmptyStringSchema, numberLikeSchema } from '../utils/schema';
+import { validateRequiredFields } from '../utils/validator';
+
+type MenuSaveBody = {
+  parentId?: number | string;
+  name: string;
+  path?: string;
+  component?: string;
+  perms?: string;
+  icon?: string;
+  sort?: number | string;
+  type?: number | string;
+  isHidden?: boolean | string | number;
+};
+
+const menuSaveBodySchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['name'],
+  properties: {
+    parentId: integerLikeSchema,
+    name: nonEmptyStringSchema,
+    path: { type: 'string' },
+    component: { type: 'string' },
+    perms: { type: 'string' },
+    icon: { type: 'string' },
+    sort: numberLikeSchema,
+    type: integerLikeSchema,
+    isHidden: booleanLikeSchema,
+  },
+} as const;
 
 export const menuRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get('/api/menus', async (request) => {
@@ -16,10 +46,21 @@ export const menuRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.get('/api/system/menus/tree', async () => {
     const list = await fastify.prisma.menu.findMany({ orderBy: { sort: 'asc' } });
-    return success(buildTree(list.map((item) => ({ ...item, parentId: item.parentId ?? null }))));
+    return success(
+      buildTree(
+        list.map((item: { parentId: number | null } & Record<string, unknown>) => ({
+          ...item,
+          parentId: item.parentId ?? null,
+        })),
+      ),
+    );
   });
 
-  fastify.post('/api/system/menus', async (request: FastifyRequest<{ Body: any }>) => {
+  fastify.post<{ Body: MenuSaveBody }>('/api/system/menus', {
+    schema: { body: menuSaveBodySchema },
+  }, async (request) => {
+    validateRequiredFields(request, [{ key: 'name', label: '名称' }], '新增菜单', {}, ['parentId', 'name', 'path', 'component', 'perms', 'icon', 'sort', 'type', 'isHidden']);
+
     return success(
       await fastify.prisma.menu.create({
         data: {
@@ -37,7 +78,13 @@ export const menuRoutes: FastifyPluginAsync = async (fastify) => {
     );
   });
 
-  fastify.put('/api/system/menus/:id', async (request: FastifyRequest<{ Params: { id: string }; Body: any }>) => {
+  fastify.put<{ Params: { id: string }; Body: MenuSaveBody }>('/api/system/menus/:id', {
+    schema: { body: menuSaveBodySchema },
+  }, async (request) => {
+    validateRequiredFields(request, [{ key: 'name', label: '名称' }], '更新菜单', {
+      menuId: Number(request.params.id),
+    }, ['parentId', 'name', 'path', 'component', 'perms', 'icon', 'sort', 'type', 'isHidden']);
+
     return success(
       await fastify.prisma.menu.update({
         where: { id: Number(request.params.id) },

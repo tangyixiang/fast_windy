@@ -1,16 +1,53 @@
-// @ts-nocheck
 import { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { error, success } from '../../utils/response';
 import { buildTree } from '../utils/common';
+import { integerLikeSchema, nonEmptyStringSchema, numberLikeSchema } from '../utils/schema';
+import { validateRequiredFields } from '../utils/validator';
+
+type DepartmentSaveBody = {
+  name: string;
+  parentId?: number | string;
+  sort?: number | string;
+  leader?: string;
+  phone?: string;
+  email?: string;
+  status?: number | string;
+};
+
+const departmentSaveBodySchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['name'],
+  properties: {
+    name: nonEmptyStringSchema,
+    parentId: integerLikeSchema,
+    sort: numberLikeSchema,
+    leader: { type: 'string' },
+    phone: { type: 'string' },
+    email: { type: 'string' },
+    status: integerLikeSchema,
+  },
+} as const;
 
 export const departmentRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get('/api/system/departments/tree', async () => {
     const list = await fastify.prisma.department.findMany({ orderBy: { sort: 'asc' } });
-    return success(buildTree(list.map((item) => ({ ...item, parentId: item.parentId ?? null }))));
+    return success(
+      buildTree(
+        list.map((item: { parentId: number | null } & Record<string, unknown>) => ({
+          ...item,
+          parentId: item.parentId ?? null,
+        })),
+      ),
+    );
   });
 
-  fastify.post('/api/system/departments', async (request: FastifyRequest<{ Body: any }>) => {
+  fastify.post<{ Body: DepartmentSaveBody }>('/api/system/departments', {
+    schema: { body: departmentSaveBodySchema },
+  }, async (request) => {
     const body = request.body;
+    validateRequiredFields(request, [{ key: 'name', label: '名称' }], '新增部门', {}, ['name', 'parentId', 'sort', 'leader', 'phone', 'email', 'status']);
+
     const dept = await fastify.prisma.department.create({
       data: {
         name: body.name,
@@ -25,7 +62,13 @@ export const departmentRoutes: FastifyPluginAsync = async (fastify) => {
     return success(dept);
   });
 
-  fastify.put('/api/system/departments/:id', async (request: FastifyRequest<{ Params: { id: string }; Body: any }>) => {
+  fastify.put<{ Params: { id: string }; Body: DepartmentSaveBody }>('/api/system/departments/:id', {
+    schema: { body: departmentSaveBodySchema },
+  }, async (request) => {
+    validateRequiredFields(request, [{ key: 'name', label: '名称' }], '更新部门', {
+      departmentId: Number(request.params.id),
+    }, ['name', 'parentId', 'sort', 'leader', 'phone', 'email', 'status']);
+
     const dept = await fastify.prisma.department.update({
       where: { id: Number(request.params.id) },
       data: {

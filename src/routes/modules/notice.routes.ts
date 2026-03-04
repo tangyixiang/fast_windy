@@ -1,7 +1,27 @@
-// @ts-nocheck
 import { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { success } from '../../utils/response';
 import { parsePage, type PageQuery } from '../utils/common';
+import { integerLikeSchema, nonEmptyStringSchema } from '../utils/schema';
+import { validateRequiredFields } from '../utils/validator';
+
+type NoticeSaveBody = {
+  title: string;
+  content: string;
+  type?: number | string;
+  status?: number | string;
+};
+
+const noticeSaveBodySchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['title', 'content'],
+  properties: {
+    title: nonEmptyStringSchema,
+    content: nonEmptyStringSchema,
+    type: integerLikeSchema,
+    status: integerLikeSchema,
+  },
+} as const;
 
 export const noticeRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get<{ Querystring: PageQuery }>('/api/system/notices', async (request) => {
@@ -20,7 +40,14 @@ export const noticeRoutes: FastifyPluginAsync = async (fastify) => {
     return success({ list, total, page, pageSize });
   });
 
-  fastify.post('/api/system/notices', async (request: FastifyRequest<{ Body: any }>) => {
+  fastify.post<{ Body: NoticeSaveBody }>('/api/system/notices', {
+    schema: { body: noticeSaveBodySchema },
+  }, async (request) => {
+    validateRequiredFields(request, [
+      { key: 'title', label: '标题' },
+      { key: 'content', label: '内容' },
+    ], '新增通知公告', {}, ['title', 'content', 'type', 'status']);
+
     return success(
       await fastify.prisma.notice.create({
         data: {
@@ -33,7 +60,14 @@ export const noticeRoutes: FastifyPluginAsync = async (fastify) => {
     );
   });
 
-  fastify.put('/api/system/notices/:id', async (request: FastifyRequest<{ Params: { id: string }; Body: any }>) => {
+  fastify.put<{ Params: { id: string }; Body: NoticeSaveBody }>('/api/system/notices/:id', {
+    schema: { body: noticeSaveBodySchema },
+  }, async (request) => {
+    validateRequiredFields(request, [
+      { key: 'title', label: '标题' },
+      { key: 'content', label: '内容' },
+    ], '更新通知公告', { noticeId: Number(request.params.id) }, ['title', 'content', 'type', 'status']);
+
     return success(
       await fastify.prisma.notice.update({
         where: { id: Number(request.params.id) },

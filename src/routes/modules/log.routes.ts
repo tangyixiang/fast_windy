@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { FastifyPluginAsync } from 'fastify';
 import { success } from '../../utils/response';
 import { parsePage, type PageQuery } from '../utils/common';

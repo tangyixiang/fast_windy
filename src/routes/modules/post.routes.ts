@@ -1,7 +1,27 @@
-// @ts-nocheck
 import { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { success } from '../../utils/response';
 import { parsePage, type PageQuery } from '../utils/common';
+import { integerLikeSchema, nonEmptyStringSchema, numberLikeSchema } from '../utils/schema';
+import { validateRequiredFields } from '../utils/validator';
+
+type PostSaveBody = {
+  code: string;
+  name: string;
+  sort?: number | string;
+  status?: number | string;
+};
+
+const postSaveBodySchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['code', 'name'],
+  properties: {
+    code: nonEmptyStringSchema,
+    name: nonEmptyStringSchema,
+    sort: numberLikeSchema,
+    status: integerLikeSchema,
+  },
+} as const;
 
 export const postRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get<{ Querystring: PageQuery }>('/api/system/posts', async (request) => {
@@ -19,7 +39,14 @@ export const postRoutes: FastifyPluginAsync = async (fastify) => {
     return success({ list, total, page, pageSize });
   });
 
-  fastify.post('/api/system/posts', async (request: FastifyRequest<{ Body: any }>) => {
+  fastify.post<{ Body: PostSaveBody }>('/api/system/posts', {
+    schema: { body: postSaveBodySchema },
+  }, async (request) => {
+    validateRequiredFields(request, [
+      { key: 'code', label: '岗位编码' },
+      { key: 'name', label: '岗位名称' },
+    ], '新增岗位', {}, ['code', 'name', 'sort', 'status']);
+
     return success(
       await fastify.prisma.post.create({
         data: {
@@ -32,7 +59,14 @@ export const postRoutes: FastifyPluginAsync = async (fastify) => {
     );
   });
 
-  fastify.put('/api/system/posts/:id', async (request: FastifyRequest<{ Params: { id: string }; Body: any }>) => {
+  fastify.put<{ Params: { id: string }; Body: PostSaveBody }>('/api/system/posts/:id', {
+    schema: { body: postSaveBodySchema },
+  }, async (request) => {
+    validateRequiredFields(request, [
+      { key: 'code', label: '岗位编码' },
+      { key: 'name', label: '岗位名称' },
+    ], '更新岗位', { postId: Number(request.params.id) }, ['code', 'name', 'sort', 'status']);
+
     return success(
       await fastify.prisma.post.update({
         where: { id: Number(request.params.id) },

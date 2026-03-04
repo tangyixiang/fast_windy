@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { FastifyInstance } from 'fastify';
 
 export type PageQuery = {
@@ -9,6 +8,11 @@ export type PageQuery = {
   type?: string;
   dictTypeId?: string;
   deptId?: string;
+};
+
+export type RequiredField = {
+  key: string;
+  label: string;
 };
 
 export const parsePage = (query: PageQuery) => {
@@ -29,6 +33,29 @@ export const parseIdArray = (value: unknown): number[] => {
       .filter((id) => Number.isFinite(id));
   }
   return [];
+};
+
+const isEmptyRequiredValue = (value: unknown): boolean => {
+  if (value === undefined || value === null) {
+    return true;
+  }
+
+  if (typeof value === 'string') {
+    return value.trim().length === 0;
+  }
+
+  if (Array.isArray(value)) {
+    return value.length === 0;
+  }
+
+  return false;
+};
+
+export const getMissingRequiredFields = (body: Record<string, any>, fields: RequiredField[]): string[] => {
+  const payload = body || {};
+  return fields
+    .filter((field) => isEmptyRequiredValue(payload[field.key]))
+    .map((field) => field.label);
 };
 
 type TreeNode<T> = T & { children?: TreeNode<T>[] };

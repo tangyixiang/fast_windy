@@ -10,6 +10,7 @@ import { setupLoggingHooks } from './hooks/logging';
 import { setupAuthHooks } from './hooks/auth';
 import { setupScheduledTasks } from './tasks';
 import { success, error } from './utils/response';
+import { toErrorResponse } from './utils/http-exception';
 import { registerRoutes } from './routes';
 import { sessionStore } from './services/session-store';
 import { archiveOldLogFiles } from './utils/log-archive';
@@ -63,8 +64,11 @@ export const createApp = async (): Promise<FastifyInstance> => {
 
   // 错误处理
   fastify.setErrorHandler((err: any, request, reply) => {
-    fastify.log.error(err);
-    reply.send(error(err.message, err.statusCode || 500));
+    const statusCode = Number(err?.statusCode) || 500;
+    if (statusCode >= 500) {
+      fastify.log.error(err);
+    }
+    reply.code(statusCode).send(toErrorResponse(err));
   });
 
   // 启动成功后，初始化定时任务

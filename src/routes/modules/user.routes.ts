@@ -1,9 +1,50 @@
-// @ts-nocheck
 import { FastifyPluginAsync, FastifyRequest } from 'fastify';
+import type { Prisma } from '@prisma/client';
 import fs from 'fs/promises';
 import path from 'path';
 import { error, success } from '../../utils/response';
 import { appendUserDataScopeWhere, parseIdArray, parsePage, type PageQuery } from '../utils/common';
+import { integerLikeSchema, nonEmptyStringSchema } from '../utils/schema';
+import { validateRequiredFields } from '../utils/validator';
+
+type UserSaveBody = {
+  username: string;
+  password: string;
+  nickname: string;
+  email?: string;
+  phone?: string;
+  avatar?: string;
+  status?: number | string;
+  deptId?: number | string;
+  roleId: number | string;
+  postIds?: Array<number | string> | string;
+};
+
+const userSaveBodySchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['username', 'password', 'nickname', 'roleId'],
+  properties: {
+    username: nonEmptyStringSchema,
+    password: nonEmptyStringSchema,
+    nickname: nonEmptyStringSchema,
+    email: { type: 'string' },
+    phone: { type: 'string' },
+    avatar: { type: 'string' },
+    status: integerLikeSchema,
+    deptId: integerLikeSchema,
+    roleId: integerLikeSchema,
+    postIds: {
+      anyOf: [
+        { type: 'string' },
+        {
+          type: 'array',
+          items: { anyOf: [{ type: 'integer' }, { type: 'string' }] },
+        },
+      ],
+    },
+  },
+} as const;
 
 export const userRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get<{ Querystring: PageQuery }>('/api/system/users', async (request) => {
@@ -47,15 +88,24 @@ export const userRoutes: FastifyPluginAsync = async (fastify) => {
     return success({ list: rows, total, page, pageSize });
   });
 
-  fastify.post('/api/system/users', async (request: FastifyRequest<{ Body: any }>) => {
+  fastify.post<{ Body: UserSaveBody }>('/api/system/users', {
+    schema: { body: userSaveBodySchema },
+  }, async (request) => {
     const body = request.body;
+    validateRequiredFields(request, [
+      { key: 'username', label: '账号' },
+      { key: 'password', label: '密码' },
+      { key: 'nickname', label: '昵称' },
+      { key: 'roleId', label: '角色' },
+    ], '新增用户', {}, ['username', 'password', 'nickname', 'email', 'phone', 'avatar', 'status', 'deptId', 'roleId', 'postIds']);
+
     const exists = await fastify.prisma.user.findUnique({ where: { username: body.username } });
     if (exists) {
       return error('用户名已存在', 400);
     }
 
     const postIds = parseIdArray(body.postIds);
-    const user = await fastify.prisma.$transaction(async (tx) => {
+    const user = await fastify.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       const created = await tx.user.create({
         data: {
           username: body.username,
@@ -81,12 +131,21 @@ export const userRoutes: FastifyPluginAsync = async (fastify) => {
     return success(user);
   });
 
-  fastify.put('/api/system/users/:id', async (request: FastifyRequest<{ Params: { id: string }; Body: any }>) => {
+  fastify.put<{ Params: { id: string }; Body: UserSaveBody }>('/api/system/users/:id', {
+    schema: { body: userSaveBodySchema },
+  }, async (request) => {
     const id = Number(request.params.id);
     const body = request.body;
+    validateRequiredFields(request, [
+      { key: 'username', label: '账号' },
+      { key: 'password', label: '密码' },
+      { key: 'nickname', label: '昵称' },
+      { key: 'roleId', label: '角色' },
+    ], '更新用户', { userId: id }, ['username', 'password', 'nickname', 'email', 'phone', 'avatar', 'status', 'deptId', 'roleId', 'postIds']);
+
     const postIds = parseIdArray(body.postIds);
 
-    const user = await fastify.prisma.$transaction(async (tx) => {
+    const user = await fastify.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       const updated = await tx.user.update({
         where: { id },
         data: {

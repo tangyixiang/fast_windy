@@ -1,7 +1,30 @@
-// @ts-nocheck
 import { FastifyPluginAsync, FastifyRequest } from 'fastify';
-import { success } from '../../utils/response';
+import type { Prisma } from '@prisma/client';
+import { error, success } from '../../utils/response';
 import { parsePage, type PageQuery } from '../utils/common';
+import { integerLikeSchema, nonEmptyStringSchema, numberLikeSchema } from '../utils/schema';
+import { validateRequiredFields } from '../utils/validator';
+
+type RoleSaveBody = {
+  name: string;
+  code: string;
+  sort?: number | string;
+  status?: number | string;
+  dataScope?: number | string;
+};
+
+const roleSaveBodySchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['name', 'code'],
+  properties: {
+    name: nonEmptyStringSchema,
+    code: nonEmptyStringSchema,
+    sort: numberLikeSchema,
+    status: integerLikeSchema,
+    dataScope: integerLikeSchema,
+  },
+} as const;
 
 export const roleRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get('/api/system/permissions', async () => {
@@ -38,7 +61,14 @@ export const roleRoutes: FastifyPluginAsync = async (fastify) => {
     return success({ list: rows, total, page, pageSize });
   });
 
-  fastify.post('/api/system/roles', async (request: FastifyRequest<{ Body: any }>) => {
+  fastify.post<{ Body: RoleSaveBody }>('/api/system/roles', {
+    schema: { body: roleSaveBodySchema },
+  }, async (request) => {
+    validateRequiredFields(request, [
+      { key: 'name', label: '角色名称' },
+      { key: 'code', label: '角色编码' },
+    ], '新增角色', {}, ['name', 'code', 'sort', 'status', 'dataScope']);
+
     const role = await fastify.prisma.role.create({
       data: {
         name: request.body.name,
@@ -52,7 +82,14 @@ export const roleRoutes: FastifyPluginAsync = async (fastify) => {
     return success(role);
   });
 
-  fastify.put('/api/system/roles/:id', async (request: FastifyRequest<{ Params: { id: string }; Body: any }>) => {
+  fastify.put<{ Params: { id: string }; Body: RoleSaveBody }>('/api/system/roles/:id', {
+    schema: { body: roleSaveBodySchema },
+  }, async (request) => {
+    validateRequiredFields(request, [
+      { key: 'name', label: '角色名称' },
+      { key: 'code', label: '角色编码' },
+    ], '更新角色', { roleId: Number(request.params.id) }, ['name', 'code', 'sort', 'status', 'dataScope']);
+
     const roleId = Number(request.params.id);
     const role = await fastify.prisma.role.update({
       where: { id: roleId },
@@ -72,7 +109,7 @@ export const roleRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.patch('/api/system/roles/:id/menus', async (request: FastifyRequest<{ Params: { id: string }; Body: { menuIds: number[]; permissionIds: number[] } }>) => {
     const roleId = Number(request.params.id);
-    const role = await fastify.prisma.$transaction(async (tx) => {
+    const role = await fastify.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       const menuIds = (request.body.menuIds || []).map((id) => Number(id));
       const permissionIds = (request.body.permissionIds || []).map((id) => Number(id));
       await tx.roleMenu.deleteMany({ where: { roleId } });
