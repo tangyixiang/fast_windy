@@ -59,6 +59,7 @@ interface ListCrudPageProps<T extends Record<string, unknown>, Id extends string
     type: 'select' | 'input';
     options?: Array<{ label: string; value: string | number }>;
   }>;
+  initialFilters?: Record<string, string | number | undefined>;
   enableSelection?: boolean;
   topActions?: (
     selectedRows: T[],
@@ -94,7 +95,7 @@ export default function ListCrudPage<T extends Record<string, unknown>, Id exten
   const [pageSize, setPageSize] = useState(10);
   const [list, setList] = useState<T[]>([]);
   const [total, setTotal] = useState(0);
-  const [filterValues, setFilterValues] = useState<Record<string, string | number | undefined>>({});
+  const [filterValues, setFilterValues] = useState<Record<string, string | number | undefined>>(props.initialFilters || {});
   const [selectedRowKeys, setSelectedRowKeys] = useState<Key[]>([]);
   const [form] = Form.useForm();
   const rowKeyName = props.rowKey || 'id';
@@ -131,6 +132,14 @@ export default function ListCrudPage<T extends Record<string, unknown>, Id exten
     void loadData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, pageSize, JSON.stringify(filterValues)]);
+
+  useEffect(() => {
+    if (!props.initialFilters) {
+      return;
+    }
+    setPage(1);
+    setFilterValues(props.initialFilters);
+  }, [JSON.stringify(props.initialFilters)]);
 
   const onSearch = () => {
     setPage(1);

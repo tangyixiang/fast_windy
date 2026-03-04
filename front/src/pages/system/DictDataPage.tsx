@@ -1,12 +1,29 @@
+import { useMemo } from 'react';
+import { useLocation } from 'react-router-dom';
 import ListCrudPage, { statusTag } from '../../components/ListCrudPage';
 import { systemApi } from '../../api/system';
 import type { PageContext } from './types';
 
 export default function DictDataPage(ctx: PageContext) {
+  const location = useLocation();
+  const dictTypeIdFromUrl = useMemo(() => {
+    const params = new URLSearchParams(location.search);
+    const raw = params.get('dictTypeId');
+    if (!raw) {
+      return undefined;
+    }
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : undefined;
+  }, [location.search]);
+
   return (
     <ListCrudPage
       title="字典数据"
       api={systemApi.dictData}
+      initialFilters={{ dictTypeId: dictTypeIdFromUrl }}
+      filters={[
+        { name: 'dictTypeId', label: '按字典类型筛选', type: 'select', options: ctx.dictTypes },
+      ]}
       columns={[
         { title: '字典类型', dataIndex: ['dict_type', 'name'] },
         { title: '标签', dataIndex: 'label' },
@@ -22,7 +39,7 @@ export default function DictDataPage(ctx: PageContext) {
         { name: 'listClass', label: '样式类名' },
         { name: 'status', label: '状态', type: 'select', options: [{ label: '正常', value: 0 }, { label: '停用', value: 1 }] },
       ]}
-      initialValues={{ status: 0, sort: 0 }}
+      initialValues={{ status: 0, sort: 0, ...(dictTypeIdFromUrl ? { dictTypeId: dictTypeIdFromUrl } : {}) }}
     />
   );
 }

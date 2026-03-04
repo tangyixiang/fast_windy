@@ -1,11 +1,20 @@
 import axios from 'axios';
 import { message } from 'antd';
+import type { AxiosInstance, AxiosRequestConfig } from 'axios';
 import type { ApiResponse } from '../types';
+
+type TypedClient = Omit<AxiosInstance, 'get' | 'delete' | 'post' | 'put' | 'patch'> & {
+  get<T = unknown>(url: string, config?: AxiosRequestConfig): Promise<T>;
+  delete<T = unknown>(url: string, config?: AxiosRequestConfig): Promise<T>;
+  post<T = unknown>(url: string, data?: unknown, config?: AxiosRequestConfig): Promise<T>;
+  put<T = unknown>(url: string, data?: unknown, config?: AxiosRequestConfig): Promise<T>;
+  patch<T = unknown>(url: string, data?: unknown, config?: AxiosRequestConfig): Promise<T>;
+};
 
 const client = axios.create({
   baseURL: '/api',
   timeout: 12000,
-});
+}) as TypedClient;
 
 client.interceptors.request.use((config) => {
   const token = localStorage.getItem('fw_token');
