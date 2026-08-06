@@ -38,7 +38,7 @@ export default function UserPage(ctx: PageContext) {
       ]}
       fields={[
         { name: 'username', label: '账号', required: true },
-        { name: 'password', label: '密码', required: true },
+        { name: 'password', label: '密码', required: true, hideInEdit: true },
         { name: 'nickname', label: '昵称', required: true },
         { name: 'roleId', label: '角色', type: 'select', options: ctx.roles, required: true },
         { name: 'deptId', label: '部门', type: 'select', options: ctx.departments },

@@ -3,6 +3,8 @@ import { success, error } from '../../utils/response';
 import { sessionStore } from '../../services/session-store';
 import { nonEmptyStringSchema } from '../utils/schema';
 import { validateRequiredFields } from '../utils/validator';
+import { verifyPassword, hashPassword, isBcryptHash } from '../../utils/password';
+import { decryptPassword } from '../../utils/crypto';
 
 type LoginBody = {
   username: string;
@@ -35,12 +37,16 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     const { username, password } = request.body;
+    const plainPassword = decryptPassword(password);
+
     const user = await fastify.prisma.user.findUnique({
       where: { username },
       include: { role: true },
     });
 
-    if (!user || user.password !== password) {
+    const isPasswordValid = user ? await verifyPassword(plainPassword, user.password) : false;
+
+    if (!user || !isPasswordValid) {
       await fastify.prisma.loginLog.create({
         data: {
           username,
@@ -54,12 +60,27 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
       return error('Invalid username or password', 401);
     }
 
-    const token = fastify.jwt.sign({
-      id: user.id,
-      username: user.username,
-      roleId: user.roleId,
-      roleCode: user.role.code,
-    });
+    // 若原密码为明文，校验通过后自动在数据库升至 BCrypt 哈希
+    if (!isBcryptHash(user.password)) {
+      const hashed = await hashPassword(plainPassword);
+      await fastify.prisma.user.update({
+        where: { id: user.id },
+        data: { password: hashed },
+      }).catch(() => {});
+    }
+
+    const token = fastify.jwt.sign(
+      {
+        id: user.id,
+        username: user.username,
+        nickname: user.nickname,
+        roleId: user.roleId,
+        roleCode: user.role.code,
+      },
+      {
+        expiresIn: Number(process.env.SESSION_TTL_SECONDS || 43200),
+      },
+    );
 
     await Promise.all([
       fastify.prisma.loginLog.create({

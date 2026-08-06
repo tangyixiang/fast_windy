@@ -17,7 +17,7 @@ const client = axios.create({
 }) as TypedClient;
 
 client.interceptors.request.use((config) => {
-  const token = localStorage.getItem('fw_token');
+  const token = sessionStorage.getItem('fw_token');
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
@@ -35,7 +35,7 @@ client.interceptors.response.use(
   },
   (err) => {
     if (err.response?.status === 401) {
-      localStorage.removeItem('fw_token');
+      sessionStorage.removeItem('fw_token');
       message.error('登录状态已过期，请重新登录');
     } else {
       message.error(err.message || '网络错误');

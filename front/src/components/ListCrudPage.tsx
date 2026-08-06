@@ -26,6 +26,8 @@ export interface FieldSchema {
   options?: Array<{ label: string; value: string | number }>;
   multiple?: boolean;
   span?: number;
+  hideInEdit?: boolean;
+  hideInCreate?: boolean;
 }
 
 interface ListResponse<T> {
@@ -61,6 +63,7 @@ interface ListCrudPageProps<T extends Record<string, unknown>, Id extends string
   }>;
   initialFilters?: Record<string, string | number | undefined>;
   enableSelection?: boolean;
+  deleteText?: string;
   topActions?: (
     selectedRows: T[],
     reload: () => Promise<void>,
@@ -203,14 +206,16 @@ export default function ListCrudPage<T extends Record<string, unknown>, Id exten
             {props.rowActions ? props.rowActions(record, loadData) : null}
             {props.api.remove && (
               <Popconfirm
-                title="确认删除?"
+                title={`确认${props.deleteText || '删除'}?`}
                 onConfirm={async () => {
                   await props.api.remove?.(getRemoveId(record));
-                  message.success('删除成功');
+                  message.success(`${props.deleteText || '删除'}成功`);
                   await loadData();
                 }}
               >
-                <Button type="primary" danger size="small">删除</Button>
+                <Button type="primary" danger size="small">
+                  {props.deleteText || '删除'}
+                </Button>
               </Popconfirm>
             )}
           </Space>
@@ -312,24 +317,30 @@ export default function ListCrudPage<T extends Record<string, unknown>, Id exten
           initialValues={props.initialValues}
         >
           <div className="form-grid">
-            {(props.fields || []).map((field) => {
-              const isRemarkTextarea =
-                field.type === 'textarea' &&
-                (field.name.toLowerCase() === 'remark' || field.label.includes('备注'));
-              const isWide = field.span === 2 || isRemarkTextarea;
-              return (
-              <Form.Item
-                className={isWide ? 'field-wide' : ''}
-                key={field.name}
-                name={field.name}
-                label={field.label}
-                valuePropName={field.type === 'switch' ? 'checked' : 'value'}
-                rules={[{ required: field.required, message: `请输入${field.label}` }]}
-              >
-                {renderByType(field)}
-              </Form.Item>
-              );
-            })}
+            {(props.fields || [])
+              .filter((field) => {
+                if (editing && field.hideInEdit) return false;
+                if (!editing && field.hideInCreate) return false;
+                return true;
+              })
+              .map((field) => {
+                const isRemarkTextarea =
+                  field.type === 'textarea' &&
+                  (field.name.toLowerCase() === 'remark' || field.label.includes('备注'));
+                const isWide = field.span === 2 || isRemarkTextarea;
+                return (
+                  <Form.Item
+                    className={isWide ? 'field-wide' : ''}
+                    key={field.name}
+                    name={field.name}
+                    label={field.label}
+                    valuePropName={field.type === 'switch' ? 'checked' : 'value'}
+                    rules={[{ required: field.required, message: `请输入${field.label}` }]}
+                  >
+                    {renderByType(field)}
+                  </Form.Item>
+                );
+              })}
           </div>
         </Form>
       </Modal>

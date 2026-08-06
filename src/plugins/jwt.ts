@@ -6,12 +6,14 @@ declare module '@fastify/jwt' {
     payload: {
       id: number;
       username: string;
+      nickname?: string;
       roleId: number;
       roleCode: string;
     };
     user: {
       id: number;
       username: string;
+      nickname?: string;
       roleId: number;
       roleCode: string;
     };

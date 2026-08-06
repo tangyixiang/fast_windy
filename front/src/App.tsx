@@ -10,6 +10,7 @@ import { useSystemBootstrap } from './app/hooks/useSystemBootstrap';
 import JobLogModal from './app/components/JobLogModal';
 import RoleAuthModal from './app/components/RoleAuthModal';
 import type { JobLogState, RoleAuthState } from './app/types';
+import { encryptPassword } from './utils/crypto';
 import './App.css';
 
 interface RoleAuthRecord {
@@ -23,7 +24,7 @@ export default function App() {
   const { message } = AntdApp.useApp();
   const location = useLocation();
   const navigate = useNavigate();
-  const [token, setToken] = useState(localStorage.getItem('fw_token') || '');
+  const [token, setToken] = useState(sessionStorage.getItem('fw_token') || '');
   const [roleAuth, setRoleAuth] = useState<RoleAuthState>({ open: false, menuIds: [], permissionIds: [] });
   const [jobLogState, setJobLogState] = useState<JobLogState>({ open: false, logs: [] });
   const { profile, setProfile, roles, posts, departments, dictTypes, menuTree, sideMenus, permissions } = useSystemBootstrap(token);
@@ -35,15 +36,19 @@ export default function App() {
   });
 
   const handleLogin = async (payload: { username: string; password: string }) => {
-    const res = await authApi.login(payload);
-    localStorage.setItem('fw_token', res.token);
+    const encryptedPassword = encryptPassword(payload.password);
+    const res = await authApi.login({
+      username: payload.username,
+      password: encryptedPassword,
+    });
+    sessionStorage.setItem('fw_token', res.token);
     setToken(res.token);
     message.success('登录成功');
   };
 
   const handleLogout = async () => {
     await authApi.logout();
-    localStorage.removeItem('fw_token');
+    sessionStorage.removeItem('fw_token');
     setToken('');
     setProfile(null);
     resetTabs();

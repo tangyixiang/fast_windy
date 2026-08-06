@@ -3,17 +3,16 @@ import path from 'path';
 import dotenv from 'dotenv';
 
 const cwd = process.cwd();
-const nodeEnv = process.env.NODE_ENV === 'production' ? 'production' : 'development';
+const isProd = process.env.NODE_ENV === 'production';
 
-const baseEnvPath = path.resolve(cwd, '.env');
-const modeEnvPath = path.resolve(cwd, `.env.${nodeEnv}`);
+// 本地环境读取 .env，生产环境读取 .env.production
+const envFile = isProd ? '.env.production' : '.env';
+const envPath = path.resolve(cwd, envFile);
 
-if (fs.existsSync(baseEnvPath)) {
-  dotenv.config({ path: baseEnvPath });
+if (fs.existsSync(envPath)) {
+  dotenv.config({ path: envPath, override: true });
+} else if (isProd && fs.existsSync(path.resolve(cwd, '.env'))) {
+  dotenv.config({ path: path.resolve(cwd, '.env'), override: true });
 }
 
-if (fs.existsSync(modeEnvPath)) {
-  dotenv.config({ path: modeEnvPath, override: true });
-}
-
-process.env.NODE_ENV = nodeEnv;
+process.env.NODE_ENV = isProd ? 'production' : 'development';

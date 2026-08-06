@@ -3,8 +3,8 @@ import { sessionStore } from '../services/session-store';
 
 export const setupAuthHooks = (fastify: FastifyInstance) => {
   fastify.addHook('preHandler', async (request: FastifyRequest, reply: FastifyReply) => {
-    // 排除登录等不需要鉴权的路径
-    const publicPaths = ['/api/auth/login', '/api/auth/register', '/api/health', '/docs'];
+    // 排除免鉴权的公开路径
+    const publicPaths = ['/api/auth/login', '/api/auth/register', '/api/health', '/docs', '/uploads'];
     if (publicPaths.some(path => request.url.startsWith(path))) {
       return;
     }
@@ -24,35 +24,62 @@ export const setupAuthHooks = (fastify: FastifyInstance) => {
       return reply.code(401).send({ code: 401, msg: 'Unauthorized' });
     }
 
-    // 2. 权限校验 (简单路径匹配示例)
-    const user = request.user as any;
-    
-    // 从数据库获取角色的权限
-    const roleId = user.roleId;
-    const roleWithPermissions = await fastify.prisma.role.findUnique({
-      where: { id: roleId },
-      include: { rolePermissions: { include: { permission: true } } }
-    });
-
-    if (!roleWithPermissions) {
-      return reply.code(403).send({ code: 403, msg: 'Forbidden: No role found' });
+    // 已登录用户的公共基础接口 (如获取个人信息、退出登录)
+    const commonAuthPaths = ['/api/auth/profile', '/api/auth/logout'];
+    if (commonAuthPaths.some(path => request.url.startsWith(path))) {
+      return;
     }
 
-    // 检查是否有匹配的权限路径或权限码
-    // 这里简单实现为路径前缀匹配
-    const hasPermission = roleWithPermissions.rolePermissions.some((rp: any) => {
+    // 2. 角色与接口权限校验
+    const user = request.user as any;
+    const roleId = user?.roleId;
+
+    if (!roleId) {
+      return reply.code(403).send({ code: 403, msg: 'Forbidden: No role assigned' });
+    }
+
+    const role = await fastify.prisma.role.findUnique({
+      where: { id: roleId },
+      include: {
+        rolePermissions: { include: { permission: true } },
+        roleMenus: { include: { menu: true } },
+      },
+    });
+
+    if (!role || role.status === 1) {
+      return reply.code(403).send({ code: 403, msg: 'Forbidden: Role is disabled or does not exist' });
+    }
+
+    // 超级管理员直接放行
+    if (role.code === 'ADMIN') {
+      return;
+    }
+
+    const reqPath = request.routeOptions?.url || request.url.split('?')[0];
+    const reqMethod = request.method;
+
+    // A. 校验角色关联的接口权限点 (RolePermission)
+    const hasPermission = role.rolePermissions.some((rp: any) => {
       const p = rp.permission;
-      if (p.path && request.url.startsWith(p.path) && p.method === request.method) {
+      if (!p) return false;
+      if (p.path && (reqPath === p.path || reqPath.startsWith(p.path)) && (!p.method || p.method === reqMethod)) {
         return true;
       }
       return false;
     });
 
-    // 如果是超级管理员，或者路径在权限表里匹配，则放行
-    // 注意：这里为了脚手架演示，暂时放宽，实际项目中需精确匹配
-    if (roleWithPermissions.code !== 'ADMIN' && !hasPermission) {
-      // return reply.code(403).send({ code: 403, msg: 'Forbidden: Insufficient permissions' });
-      // 演示期间如果不匹配仅打印警告，不中断，实际生产环境应取消下方注释并删除上方放行逻辑
+    // B. 校验角色关联的菜单路径 (RoleMenu)
+    const hasMenu = role.roleMenus.some((rm: any) => {
+      const m = rm.menu;
+      if (!m) return false;
+      if (m.path && reqPath.includes(m.path)) {
+        return true;
+      }
+      return false;
+    });
+
+    if (!hasPermission && !hasMenu) {
+      return reply.code(403).send({ code: 403, msg: 'Forbidden: 权限不足，无法访问该接口' });
     }
   });
 };

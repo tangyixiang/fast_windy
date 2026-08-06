@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { App, Button, Form, Input, InputNumber, Modal, Popconfirm, Space, Table, TreeSelect } from 'antd';
+import type { ColumnsType } from 'antd/es/table';
 
 interface TreeNode<Id extends string | number = number> {
   id: Id;
@@ -20,6 +21,9 @@ interface TreeCrudPageProps<Id extends string | number = number> {
   title: string;
   api: TreeCrudApi<Id>;
   extraFields?: React.ReactNode;
+  customColumns?: (
+    renderActions: (record: TreeNode<Id>) => React.ReactNode
+  ) => ColumnsType<TreeNode<Id>>;
 }
 
 interface TreeSelectNode {
@@ -41,6 +45,7 @@ export default function TreeCrudPage<Id extends string | number = number>({
   title,
   api,
   extraFields,
+  customColumns,
 }: TreeCrudPageProps<Id>) {
   const { message } = App.useApp();
   const [loading, setLoading] = useState(false);
@@ -83,6 +88,50 @@ export default function TreeCrudPage<Id extends string | number = number>({
     await loadData();
   };
 
+  const renderDefaultActions = (record: TreeNode<Id>) => (
+    <Space className="action-buttons">
+      <Button
+        size="small"
+        onClick={() => {
+          setEditing(record);
+          const nextValues =
+            typeof structuredClone === 'function'
+              ? structuredClone(record)
+              : JSON.parse(JSON.stringify(record));
+          form.setFieldsValue(nextValues);
+          setOpen(true);
+        }}
+      >
+        编辑
+      </Button>
+      <Popconfirm
+        title="确认删除?"
+        onConfirm={async () => {
+          await api.remove(record.id);
+          message.success('删除成功');
+          await loadData();
+        }}
+      >
+        <Button type="primary" danger size="small">
+          删除
+        </Button>
+      </Popconfirm>
+    </Space>
+  );
+
+  const defaultColumns: ColumnsType<TreeNode<Id>> = [
+    { title: '名称', dataIndex: 'name', key: 'name' },
+    { title: '排序', dataIndex: 'sort', key: 'sort', width: 120 },
+    {
+      title: '操作',
+      key: 'action',
+      width: 180,
+      render: (_, record) => renderDefaultActions(record),
+    },
+  ];
+
+  const columns = customColumns ? customColumns(renderDefaultActions) : defaultColumns;
+
   return (
     <div className="module-panel">
       <div className="module-header">
@@ -104,43 +153,7 @@ export default function TreeCrudPage<Id extends string | number = number>({
         loading={loading}
         dataSource={list}
         pagination={false}
-        columns={[
-          { title: '名称', dataIndex: 'name', key: 'name' },
-          { title: '排序', dataIndex: 'sort', key: 'sort', width: 120 },
-          {
-            title: '操作',
-            key: 'action',
-            width: 220,
-            render: (_, record) => (
-              <Space className="action-buttons">
-                <Button
-                  size="small"
-                  onClick={() => {
-                    setEditing(record);
-                    const nextValues =
-                      typeof structuredClone === 'function'
-                        ? structuredClone(record)
-                        : JSON.parse(JSON.stringify(record));
-                    form.setFieldsValue(nextValues);
-                    setOpen(true);
-                  }}
-                >
-                  编辑
-                </Button>
-                <Popconfirm
-                  title="确认删除?"
-                  onConfirm={async () => {
-                    await api.remove(record.id);
-                    message.success('删除成功');
-                    await loadData();
-                  }}
-                >
-                  <Button type="primary" danger size="small">删除</Button>
-                </Popconfirm>
-              </Space>
-            ),
-          },
-        ]}
+        columns={columns}
       />
 
       <Modal

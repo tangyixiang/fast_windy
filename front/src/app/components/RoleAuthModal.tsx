@@ -1,4 +1,4 @@
-import { Modal, Select, Tree, Typography } from 'antd';
+import { Modal, Tree, Typography } from 'antd';
 import type { DataNode } from 'antd/es/tree';
 import { systemApi } from '../../api/system';
 import type { RoleAuthState } from '../types';
@@ -8,12 +8,12 @@ const { Title } = Typography;
 interface Props {
   state: RoleAuthState;
   menuTree: DataNode[];
-  permissions: Array<{ id: number; name: string }>;
+  permissions?: Array<{ id: number; name: string }>;
   onChange: (next: RoleAuthState) => void;
   onSuccess: () => void;
 }
 
-export default function RoleAuthModal({ state, menuTree, permissions, onChange, onSuccess }: Props) {
+export default function RoleAuthModal({ state, menuTree, onChange, onSuccess }: Props) {
   return (
     <Modal
       title={`角色授权 - ${state.roleName || ''}`}
@@ -25,36 +25,25 @@ export default function RoleAuthModal({ state, menuTree, permissions, onChange, 
         }
         await systemApi.roles.assignMenus(state.roleId, {
           menuIds: state.menuIds,
-          permissionIds: state.permissionIds,
+          permissionIds: state.permissionIds || [],
         });
         onSuccess();
         onChange({ ...state, open: false });
       }}
-      width={920}
+      width={520}
     >
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
-        <div>
-          <Title level={5}>菜单权限</Title>
-          <Tree
-            checkable
-            checkedKeys={state.menuIds}
-            treeData={menuTree}
-            onCheck={(keys) => {
-              const values = Array.isArray(keys) ? keys : keys.checked;
-              onChange({ ...state, menuIds: values.map((value) => Number(value)) });
-            }}
-          />
-        </div>
-        <div>
-          <Title level={5}>按钮权限</Title>
-          <Select
-            mode="multiple"
-            style={{ width: '100%' }}
-            value={state.permissionIds}
-            onChange={(value) => onChange({ ...state, permissionIds: value as number[] })}
-            options={permissions.map((item) => ({ label: item.name, value: item.id }))}
-          />
-        </div>
+      <div style={{ padding: '10px 0', maxHeight: '480px', overflowY: 'auto' }}>
+        <Title level={5} style={{ marginBottom: 12 }}>菜单与按钮权限</Title>
+        <Tree
+          checkable
+          checkedKeys={state.menuIds}
+          treeData={menuTree}
+          defaultExpandAll
+          onCheck={(keys) => {
+            const values = Array.isArray(keys) ? keys : keys.checked;
+            onChange({ ...state, menuIds: values.map((value) => Number(value)) });
+          }}
+        />
       </div>
     </Modal>
   );

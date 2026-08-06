@@ -17,18 +17,32 @@ const truncate = (text: string, limit: number): string => {
   if (text.length <= limit) {
     return text;
   }
-  return `${text.slice(0, limit)}...<truncated ${text.length - limit} chars>`;
+  const suffix = `...<truncated ${text.length - limit} chars>`;
+  if (limit <= suffix.length) {
+    return text.slice(0, limit);
+  }
+  return `${text.slice(0, limit - suffix.length)}${suffix}`;
 };
 
 const safeSerialize = (data: unknown, limit = LOG_TEXT_LIMIT): string => {
-  if (data === undefined) {
+  if (data === undefined || data === null) {
     return '';
   }
+  let obj = data;
   if (typeof data === 'string') {
-    return truncate(data, limit);
+    const trimmed = data.trim();
+    if ((trimmed.startsWith('{') && trimmed.endsWith('}')) || (trimmed.startsWith('[') && trimmed.endsWith(']'))) {
+      try {
+        obj = JSON.parse(trimmed);
+      } catch {
+        return truncate(data, limit);
+      }
+    } else {
+      return truncate(data, limit);
+    }
   }
   try {
-    const serialized = JSON.stringify(data, (key, value) => {
+    const serialized = JSON.stringify(obj, (key, value) => {
       if (sensitiveKeyPattern.test(key)) {
         return '***';
       }
@@ -65,11 +79,50 @@ export const setupLoggingHooks = (fastify: FastifyInstance) => {
 
   fastify.addHook('preHandler', async (request) => {
     const routePath = request.routeOptions?.url || request.url.split('?')[0];
+
+    let user = request.user as any;
+    if (!user && request.headers.authorization) {
+      try {
+        await request.jwtVerify();
+        user = request.user as any;
+      } catch {
+        user = null;
+      }
+    }
+
+    let operatorText = '';
+    if (user) {
+      let nickname = user.nickname;
+      let username = user.username;
+
+      if (!nickname && user.id) {
+        try {
+          const dbUser = await fastify.prisma.user.findUnique({
+            where: { id: user.id },
+            select: { nickname: true, username: true },
+          });
+          if (dbUser) {
+            nickname = dbUser.nickname;
+            username = dbUser.username || username;
+          }
+        } catch {
+          // ignore
+        }
+      }
+
+      const name = nickname || username || '';
+      const account = username || '';
+      if (name || account) {
+        operatorText = `姓名: ${name}, 账号: ${account}`;
+      }
+    }
+
     request.log.info('-------------------用户发起请求-----------------');
     request.log.info(`HTTP请求地址 : ${getFullRequestUrl(request)}`);
     request.log.info(`HTTP请求方法 : ${request.method}`);
     request.log.info(`HTTP请求类型 : ${request.headers['content-type'] || ''}`);
     request.log.info(`请求IP地址 : ${request.ip}`);
+    request.log.info(`操作人员 : ${operatorText}`);
     request.log.info(`业务请求方法 : ${request.method} ${routePath}`);
 
     const queryText = safeSerialize(request.query);

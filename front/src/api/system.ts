@@ -101,7 +101,7 @@ export const systemApi = {
   },
   onlineUsers: {
     list: (params: Record<string, unknown>) => client.get('/system/online-users', { params }),
-    remove: (token: string) => client.delete(`/system/online-users/${token}`),
+    remove: (token: string) => client.post('/system/online-users/logout', { token }),
   },
   jobs: {
     list: (params: Record<string, unknown>) => client.get('/system/jobs', { params }),

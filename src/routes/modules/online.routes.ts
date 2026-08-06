@@ -12,8 +12,11 @@ export const onlineRoutes: FastifyPluginAsync = async (fastify) => {
     return success({ list: rows, total: all.length, page, pageSize });
   });
 
-  fastify.delete('/api/system/online-users/:token', async (request: FastifyRequest<{ Params: { token: string } }>) => {
-    await sessionStore.invalidate(request.params.token);
+  fastify.post('/api/system/online-users/logout', async (request: FastifyRequest<{ Body: { token: string } }>) => {
+    const token = request.body?.token;
+    if (token) {
+      await sessionStore.invalidate(token);
+    }
     return success(true);
   });
 };

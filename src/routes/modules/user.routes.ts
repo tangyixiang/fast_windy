@@ -6,6 +6,7 @@ import { error, success } from '../../utils/response';
 import { appendUserDataScopeWhere, parseIdArray, parsePage, type PageQuery } from '../utils/common';
 import { integerLikeSchema, nonEmptyStringSchema } from '../utils/schema';
 import { validateRequiredFields } from '../utils/validator';
+import { hashPassword } from '../../utils/password';
 
 type UserSaveBody = {
   username: string;
@@ -23,10 +24,10 @@ type UserSaveBody = {
 const userSaveBodySchema = {
   type: 'object',
   additionalProperties: false,
-  required: ['username', 'password', 'nickname', 'roleId'],
+  required: ['username', 'nickname', 'roleId'],
   properties: {
     username: nonEmptyStringSchema,
-    password: nonEmptyStringSchema,
+    password: { type: 'string' },
     nickname: nonEmptyStringSchema,
     email: { type: 'string' },
     phone: { type: 'string' },
@@ -104,12 +105,13 @@ export const userRoutes: FastifyPluginAsync = async (fastify) => {
       return error('用户名已存在', 400);
     }
 
+    const hashedPassword = await hashPassword(body.password || '123456');
     const postIds = parseIdArray(body.postIds);
     const user = await fastify.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       const created = await tx.user.create({
         data: {
           username: body.username,
-          password: body.password || '123456',
+          password: hashedPassword,
           nickname: body.nickname,
           email: body.email,
           phone: body.phone,
@@ -138,12 +140,12 @@ export const userRoutes: FastifyPluginAsync = async (fastify) => {
     const body = request.body;
     validateRequiredFields(request, [
       { key: 'username', label: '账号' },
-      { key: 'password', label: '密码' },
       { key: 'nickname', label: '昵称' },
       { key: 'roleId', label: '角色' },
     ], '更新用户', { userId: id }, ['username', 'password', 'nickname', 'email', 'phone', 'avatar', 'status', 'deptId', 'roleId', 'postIds']);
 
     const postIds = parseIdArray(body.postIds);
+    const hashedPassword = body.password ? await hashPassword(body.password) : undefined;
 
     const user = await fastify.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       const updated = await tx.user.update({
@@ -156,7 +158,7 @@ export const userRoutes: FastifyPluginAsync = async (fastify) => {
           status: body.status !== undefined ? Number(body.status) : undefined,
           deptId: body.deptId ? Number(body.deptId) : null,
           roleId: body.roleId ? Number(body.roleId) : undefined,
-          ...(body.password ? { password: body.password } : {}),
+          ...(hashedPassword ? { password: hashedPassword } : {}),
         },
       });
       if (body.postIds !== undefined) {
@@ -182,16 +184,17 @@ export const userRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.patch('/api/system/users/:id/reset-password', async (request: FastifyRequest<{ Params: { id: string }; Body: { password: string } }>) => {
     const id = Number(request.params.id);
-    const user = await fastify.prisma.user.update({ where: { id }, data: { password: request.body.password || '123456' } });
+    const hashedPassword = await hashPassword(request.body.password || '123456');
+    const user = await fastify.prisma.user.update({ where: { id }, data: { password: hashedPassword } });
     return success(user);
   });
 
   fastify.patch('/api/system/users/reset-password/batch', async (request: FastifyRequest<{ Body: { userIds: number[]; password?: string } }>) => {
     const userIds = parseIdArray(request.body.userIds || []);
-    const password = request.body.password || '123456';
+    const hashedPassword = await hashPassword(request.body.password || '123456');
     const result = await fastify.prisma.user.updateMany({
       where: { id: { in: userIds } },
-      data: { password },
+      data: { password: hashedPassword },
     });
     return success({ updated: result.count });
   });

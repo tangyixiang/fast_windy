@@ -15,8 +15,8 @@ export interface OnlineSession {
 
 const ONLINE_SESSION_PREFIX = 'session:online:';
 const BLACKLIST_PREFIX = 'session:blacklist:';
-const SESSION_TTL_SECONDS = Number(process.env.SESSION_TTL_SECONDS || 7 * 24 * 60 * 60);
-const BLACKLIST_TTL_SECONDS = Number(process.env.BLACKLIST_TTL_SECONDS || 7 * 24 * 60 * 60);
+const SESSION_TTL_SECONDS = Number(process.env.SESSION_TTL_SECONDS || 12 * 60 * 60);
+const BLACKLIST_TTL_SECONDS = Number(process.env.BLACKLIST_TTL_SECONDS || 12 * 60 * 60);
 
 class SessionStore {
   private redis: Redis | null = null;
@@ -150,6 +150,31 @@ class SessionStore {
     } while (cursor !== '0');
 
     return result;
+  }
+
+  async cleanInactive(maxInactiveMinutes = 30): Promise<number> {
+    const cutoff = Date.now() - maxInactiveMinutes * 60 * 1000;
+    let count = 0;
+
+    if (!this.redis) {
+      for (const [token, session] of this.sessions.entries()) {
+        if (session.status === 0 && new Date(session.lastActiveAt).getTime() < cutoff) {
+          session.status = 1;
+          this.blacklist.add(token);
+          count++;
+        }
+      }
+      return count;
+    }
+
+    const all = await this.list();
+    for (const session of all) {
+      if (new Date(session.lastActiveAt).getTime() < cutoff) {
+        await this.invalidate(session.token);
+        count++;
+      }
+    }
+    return count;
   }
 }
 

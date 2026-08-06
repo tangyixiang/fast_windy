@@ -1,5 +1,6 @@
 import '../src/config/env';
 import { PrismaClient } from '@prisma/client';
+import { hashPassword } from '../src/utils/password';
 
 const prisma = new PrismaClient();
 
@@ -73,9 +74,11 @@ async function main() {
     },
   });
 
+  const adminPasswordHash = await hashPassword('admin123');
   const adminUser = await prisma.user.upsert({
     where: { username: 'admin' },
     update: {
+      password: adminPasswordHash,
       nickname: '系统管理员',
       roleId: adminRole.id,
       deptId: itDept.id,
@@ -83,7 +86,7 @@ async function main() {
     },
     create: {
       username: 'admin',
-      password: 'admin123',
+      password: adminPasswordHash,
       nickname: '系统管理员',
       roleId: adminRole.id,
       deptId: itDept.id,
@@ -96,9 +99,11 @@ async function main() {
     skipDuplicates: true,
   });
 
+  const opsPasswordHash = await hashPassword('ops123456');
   const opsUser = await prisma.user.upsert({
     where: { username: 'ops' },
     update: {
+      password: opsPasswordHash,
       nickname: '运维专员',
       roleId: opsRole.id,
       deptId: itDept.id,
@@ -106,7 +111,7 @@ async function main() {
     },
     create: {
       username: 'ops',
-      password: 'ops123456',
+      password: opsPasswordHash,
       nickname: '运维专员',
       roleId: opsRole.id,
       deptId: itDept.id,
@@ -218,7 +223,80 @@ async function main() {
     { id: 9, parentId: menuTool.id, name: '通知公告', path: '/system/notices', component: 'notices', sort: 3, type: 1 },
   ];
 
-  for (const item of menuItems) {
+  const buttonItems = [
+    // 用户管理 (id: 2)
+    { id: 101, parentId: 2, name: '用户查询', perms: 'system:user:list', sort: 1, type: 2 },
+    { id: 102, parentId: 2, name: '用户新增', perms: 'system:user:add', sort: 2, type: 2 },
+    { id: 103, parentId: 2, name: '用户修改', perms: 'system:user:edit', sort: 3, type: 2 },
+    { id: 104, parentId: 2, name: '用户删除', perms: 'system:user:delete', sort: 4, type: 2 },
+    { id: 105, parentId: 2, name: '重置密码', perms: 'system:user:resetPassword', sort: 5, type: 2 },
+
+    // 部门管理 (id: 3)
+    { id: 106, parentId: 3, name: '部门查询', perms: 'system:dept:list', sort: 1, type: 2 },
+    { id: 107, parentId: 3, name: '部门新增', perms: 'system:dept:add', sort: 2, type: 2 },
+    { id: 108, parentId: 3, name: '部门修改', perms: 'system:dept:edit', sort: 3, type: 2 },
+    { id: 109, parentId: 3, name: '部门删除', perms: 'system:dept:delete', sort: 4, type: 2 },
+
+    // 岗位管理 (id: 4)
+    { id: 110, parentId: 4, name: '岗位查询', perms: 'system:post:list', sort: 1, type: 2 },
+    { id: 111, parentId: 4, name: '岗位新增', perms: 'system:post:add', sort: 2, type: 2 },
+    { id: 112, parentId: 4, name: '岗位修改', perms: 'system:post:edit', sort: 3, type: 2 },
+    { id: 113, parentId: 4, name: '岗位删除', perms: 'system:post:delete', sort: 4, type: 2 },
+
+    // 菜单管理 (id: 5)
+    { id: 114, parentId: 5, name: '菜单查询', perms: 'system:menu:list', sort: 1, type: 2 },
+    { id: 115, parentId: 5, name: '菜单新增', perms: 'system:menu:add', sort: 2, type: 2 },
+    { id: 116, parentId: 5, name: '菜单修改', perms: 'system:menu:edit', sort: 3, type: 2 },
+    { id: 117, parentId: 5, name: '菜单删除', perms: 'system:menu:delete', sort: 4, type: 2 },
+
+    // 角色管理 (id: 6)
+    { id: 118, parentId: 6, name: '角色查询', perms: 'system:role:list', sort: 1, type: 2 },
+    { id: 119, parentId: 6, name: '角色新增', perms: 'system:role:add', sort: 2, type: 2 },
+    { id: 120, parentId: 6, name: '角色修改', perms: 'system:role:edit', sort: 3, type: 2 },
+    { id: 121, parentId: 6, name: '角色删除', perms: 'system:role:delete', sort: 4, type: 2 },
+    { id: 122, parentId: 6, name: '角色授权', perms: 'system:role:auth', sort: 5, type: 2 },
+
+    // 字典管理 (id: 7)
+    { id: 123, parentId: 7, name: '字典查询', perms: 'system:dict:list', sort: 1, type: 2 },
+    { id: 124, parentId: 7, name: '字典新增', perms: 'system:dict:add', sort: 2, type: 2 },
+    { id: 125, parentId: 7, name: '字典修改', perms: 'system:dict:edit', sort: 3, type: 2 },
+    { id: 126, parentId: 7, name: '字典删除', perms: 'system:dict:delete', sort: 4, type: 2 },
+
+    // 参数管理 (id: 8)
+    { id: 127, parentId: 8, name: '参数查询', perms: 'system:config:list', sort: 1, type: 2 },
+    { id: 128, parentId: 8, name: '参数新增', perms: 'system:config:add', sort: 2, type: 2 },
+    { id: 129, parentId: 8, name: '参数修改', perms: 'system:config:edit', sort: 3, type: 2 },
+    { id: 130, parentId: 8, name: '参数删除', perms: 'system:config:delete', sort: 4, type: 2 },
+
+    // 通知公告 (id: 9)
+    { id: 131, parentId: 9, name: '通知查询', perms: 'system:notice:list', sort: 1, type: 2 },
+    { id: 132, parentId: 9, name: '通知新增', perms: 'system:notice:add', sort: 2, type: 2 },
+    { id: 133, parentId: 9, name: '通知修改', perms: 'system:notice:edit', sort: 3, type: 2 },
+    { id: 134, parentId: 9, name: '通知删除', perms: 'system:notice:delete', sort: 4, type: 2 },
+
+    // 操作日志 (id: 10)
+    { id: 135, parentId: 10, name: '日志查询', perms: 'system:operateLog:list', sort: 1, type: 2 },
+    { id: 136, parentId: 10, name: '日志删除', perms: 'system:operateLog:delete', sort: 2, type: 2 },
+
+    // 登录日志 (id: 11)
+    { id: 137, parentId: 11, name: '登录查询', perms: 'system:loginLog:list', sort: 1, type: 2 },
+    { id: 138, parentId: 11, name: '登录删除', perms: 'system:loginLog:delete', sort: 2, type: 2 },
+
+    // 在线用户 (id: 12)
+    { id: 139, parentId: 12, name: '强退用户', perms: 'system:onlineUser:logout', sort: 1, type: 2 },
+
+    // 定时任务 (id: 13)
+    { id: 140, parentId: 13, name: '任务查询', perms: 'system:job:list', sort: 1, type: 2 },
+    { id: 141, parentId: 13, name: '任务新增', perms: 'system:job:add', sort: 2, type: 2 },
+    { id: 142, parentId: 13, name: '任务修改', perms: 'system:job:edit', sort: 3, type: 2 },
+    { id: 143, parentId: 13, name: '任务删除', perms: 'system:job:delete', sort: 4, type: 2 },
+    { id: 144, parentId: 13, name: '状态修改', perms: 'system:job:changeStatus', sort: 5, type: 2 },
+    { id: 145, parentId: 13, name: '立即执行', perms: 'system:job:run', sort: 6, type: 2 },
+  ];
+
+  const allMenusToCreate = [...menuItems, ...buttonItems];
+
+  for (const item of allMenusToCreate) {
     await prisma.menu.upsert({
       where: { id: item.id },
       update: item,
@@ -233,7 +311,7 @@ async function main() {
   });
   await prisma.roleMenu.deleteMany({ where: { roleId: adminRole.id } });
   await prisma.roleMenu.createMany({
-    data: [menuSystem.id, menuMonitor.id, menuTool.id, ...menuItems.map((v) => v.id)].map((menuId) => ({ roleId: adminRole.id, menuId })),
+    data: [menuSystem.id, menuMonitor.id, menuTool.id, ...allMenusToCreate.map((v) => v.id)].map((menuId) => ({ roleId: adminRole.id, menuId })),
     skipDuplicates: true,
   });
 
@@ -244,7 +322,7 @@ async function main() {
   });
   await prisma.roleMenu.deleteMany({ where: { roleId: opsRole.id } });
   await prisma.roleMenu.createMany({
-    data: [1, 20, 2, 10, 11, 12, 13].map((menuId) => ({ roleId: opsRole.id, menuId })),
+    data: [1, 20, 2, 10, 11, 12, 13, 101, 135, 137, 139, 140].map((menuId) => ({ roleId: opsRole.id, menuId })),
     skipDuplicates: true,
   });
 
@@ -348,6 +426,27 @@ async function main() {
       cronExpression: '*/10 * * * *',
       status: 1,
       remark: '演示任务，默认暂停',
+    },
+  });
+
+  await prisma.sysJob.upsert({
+    where: { id: 3 },
+    update: {
+      name: '日志定期清理',
+      group: 'SYSTEM',
+      invokeTarget: 'logCleanup',
+      cronExpression: '0 2 * * *',
+      status: 0,
+      remark: '每天凌晨 2 点自动清理 180 天前的操作日志与登录日志',
+    },
+    create: {
+      id: 3,
+      name: '日志定期清理',
+      group: 'SYSTEM',
+      invokeTarget: 'logCleanup',
+      cronExpression: '0 2 * * *',
+      status: 0,
+      remark: '每天凌晨 2 点自动清理 180 天前的操作日志与登录日志',
     },
   });
 
