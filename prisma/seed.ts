@@ -304,9 +304,25 @@ async function main() {
     });
   }
 
+  // 自动将 Menu 表中的全部按钮权限同步写入 Permission 表，保持 100% 一致
+  const allPermissionIds: number[] = [];
+  for (const btn of buttonItems) {
+    if (btn.perms) {
+      const created = await prisma.permission.upsert({
+        where: { code: btn.perms },
+        update: { name: btn.name },
+        create: {
+          name: btn.name,
+          code: btn.perms,
+        },
+      });
+      allPermissionIds.push(created.id);
+    }
+  }
+
   await prisma.rolePermission.deleteMany({ where: { roleId: adminRole.id } });
   await prisma.rolePermission.createMany({
-    data: permissionIds.map((permissionId) => ({ roleId: adminRole.id, permissionId })),
+    data: allPermissionIds.map((permissionId) => ({ roleId: adminRole.id, permissionId })),
     skipDuplicates: true,
   });
   await prisma.roleMenu.deleteMany({ where: { roleId: adminRole.id } });
@@ -317,7 +333,7 @@ async function main() {
 
   await prisma.rolePermission.deleteMany({ where: { roleId: opsRole.id } });
   await prisma.rolePermission.createMany({
-    data: permissionIds.slice(0, 3).map((permissionId) => ({ roleId: opsRole.id, permissionId })),
+    data: allPermissionIds.slice(0, 10).map((permissionId) => ({ roleId: opsRole.id, permissionId })),
     skipDuplicates: true,
   });
   await prisma.roleMenu.deleteMany({ where: { roleId: opsRole.id } });
